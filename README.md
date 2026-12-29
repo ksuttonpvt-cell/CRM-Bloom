@@ -27,9 +27,17 @@ Double-click **Check Bloom.bat** on the PC. It checks each part and says what to
 
 ## What's in it
 - **Home:** both websites together: a graph by day, a bloom showing the busy hours, where people come from, what's happening now, what to do next, uptime, and a maker for tracked links (`?src=flyer` and so on).
+- **Visits:** each visit from start to finish: where it came from, the pages, the presses and how it ended. A visit is a random number, never a person; the websites delete it after 90 days.
 - **CRM:** businesses for the shuttle service, on a board you can drag cards across.
 - **Requests:** the rental requests, with names and phone numbers.
 - **Shuttle** and **Rentals:** everything about one website.
+
+## Settings (the button at the top)
+- **Goals** for each month, shown as rings on Home.
+- **Alerts on your phone** through the free app ntfy (ntfy.sh). Off until you switch them on. They only say that something came in, never who.
+- **Google searches** from Search Console, with a service account key you paste in. It's kept in `data\google-key.json`, can only read, and is asked every 6 hours.
+
+Those last two are the only times Bloom talks to the internet, apart from checking GitHub for updates.
 
 ## What it reads
 - **Shuttle service:** visits, presses, demo requests, prospects and the businesses signed up, from the shuttle's databases. It only reads.

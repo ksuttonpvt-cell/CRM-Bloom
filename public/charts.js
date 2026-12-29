@@ -99,5 +99,23 @@ const Charts = (() => {
     const one = (r) => `<div class="bar" style="--c:${color}"><span>${esc(r.name)}${r.on ? ` <small>on ${esc(r.on)}</small>` : ''}</span><b>${num(r.n)}</b><i style="--w:${(r.n / most) * 100}%"></i></div>`;
     el.innerHTML = list.slice(0, top).map(one).join('') + (list.length > top ? `<details><summary>Show ${list.length - top} more</summary>${list.slice(top).map(one).join('')}</details>` : '');
   }
-  return { area, columns, donut, bloom, heat, spark, bars, esc, num, day, key, clock, hide };
+  // A ring that fills as you get closer. pace: where you'd be if the month went evenly (a small mark).
+  function ring({ now, goal, pace, color, label }) {
+    const share = Math.min(1, now / goal); const R = 52; const len = 2 * Math.PI * R; const a = pace * 2 * Math.PI; const done = now >= goal;
+    return `<svg viewBox="-66 -66 132 132" role="img" aria-label="${esc(label)}: ${num(now)} of ${num(goal)}"><circle r="${R}" fill="none" stroke="var(--lift)" stroke-width="12"/>${share ? `<circle r="${R}" fill="none" stroke="${done ? '#0aac23' : color}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(share * len).toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90)"/>` : ''}<line x1="${Math.sin(a) * 43}" y1="${-Math.cos(a) * 43}" x2="${Math.sin(a) * 61}" y2="${-Math.cos(a) * 61}" stroke="var(--ink)" stroke-width="2"/><text class="mid" y="5" text-anchor="middle">${num(now)}</text><text y="23" text-anchor="middle">of ${num(goal)}</text></svg>`;
+  }
+  // Streams from left to right: rows of [left, middle, right] with a count. cols: [{ title, items: [{ key, name, color }] }]
+  function flow(el, { cols, rows, title = '' }) {
+    if (!rows.length) return none(el, 'No visits followed in these days yet.');
+    const small = el.clientWidth < 560; if (small && cols.length === 3) { cols = [cols[0], cols[2]]; rows = rows.map((r) => ({ at: [r.at[0], r.at[2]], n: r.n })); } const end = cols.length - 1; const W = Math.max(300, el.clientWidth); const total = rows.reduce((t, r) => t + r.n, 0); const gap = 16; const top = 30; const most = Math.max(...cols.map((c, i) => c.items.filter((x) => rows.some((r) => r.at[i] === x.key)).length)); const H = Math.max(300, most * 58) + top; const w = 12; const xs = cols.map((_, i) => ((W - w) * i) / end);
+    const nodes = cols.map((c, i) => { const items = c.items.map((x) => ({ ...x, n: rows.filter((r) => r.at[i] === x.key).reduce((t, r) => t + r.n, 0) })).filter((x) => x.n); const room = H - top - gap * (items.length - 1); let y = top; return Object.fromEntries(items.map((x) => { const h = Math.max(3, (x.n / total) * room); const o = { ...x, x: xs[i], y, h, out: y, in: y }; y += h + gap; return [x.key, o]; })); });
+    const tips = []; let links = ''; let marks = '';
+    for (let i = 0; i < end; i++) for (const a of Object.values(nodes[i])) for (const b of Object.values(nodes[i + 1])) {
+      const n = rows.filter((r) => r.at[i] === a.key && r.at[i + 1] === b.key).reduce((t, r) => t + r.n, 0); if (!n) continue; const ha = (n / a.n) * a.h; const hb = (n / b.n) * b.h; const x1 = a.x + w; const x2 = b.x; const m = (x1 + x2) / 2; const p = (v) => v.toFixed(1);
+      links += `<path class="mk" data-i="${tips.length}" fill="${(i ? b : a).color}" fill-opacity=".38" d="M${p(x1)},${p(a.out)}C${p(m)},${p(a.out)} ${p(m)},${p(b.in)} ${p(x2)},${p(b.in)}V${p(b.in + hb)}C${p(m)},${p(b.in + hb)} ${p(m)},${p(a.out + ha)} ${p(x1)},${p(a.out + ha)}Z"/>`; tips.push(`<b>${esc(a.name)} to ${esc(b.name)}</b><div>${num(n)} visit${n === 1 ? '' : 's'}</div>`); a.out += ha; b.in += hb;
+    }
+    nodes.forEach((col, i) => { marks += `<text x="${i === end ? W : xs[i]}" y="14" text-anchor="${i === end ? 'end' : 'start'}">${esc(cols[i].title)}</text>`; for (const o of Object.values(col)) { const cut = small && o.name.length > 17 ? `${o.name.slice(0, 16)}…` : o.name; marks += `<rect x="${o.x}" y="${o.y}" width="${w}" height="${o.h}" rx="3" fill="${o.color}"/><text class="val halo" style="font-size:${small ? 11.5 : 13}px" x="${i === end ? o.x - 7 : o.x + w + 7}" y="${o.y + o.h / 2 + 4}" text-anchor="${i === end ? 'end' : 'start'}">${esc(cut)} ${num(o.n)}</text>`; } });
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(title)}">${links}${marks}</svg>`; hover(el, tips);
+  }
+  return { ring, flow, area, columns, donut, bloom, heat, spark, bars, esc, num, day, key, clock, hide };
 })();

@@ -64,4 +64,12 @@ function advice({ sites, leads, requests, health, days }) {
   }
   return out.sort((a, b) => ['now', 'idea', 'good'].indexOf(a.level) - ['now', 'idea', 'good'].indexOf(b.level));
 }
-module.exports = { siteNumbers, requestNumbers, advice };
+// This month's goals: how far along, and how far along you'd be if the month went evenly.
+const GOALS = { demos: 'Demo requests', customers: 'New shuttle customers', shuttle_visits: 'Visits to the shuttle site', rentals: 'Rental requests', rental_visits: 'Visits to the rentals site' };
+function goalNumbers({ goals, collector, store }) {
+  const d = new Date(); const first = new Date(d.getFullYear(), d.getMonth(), 1); const from = dayOf(first); const month = (list) => list.filter((at) => dayOf(at) >= from).length; const visits = (days) => Object.values(days).reduce((t, x) => t + sum(x.sources), 0);
+  const read = { demos: () => month(collector.signups().demos), customers: () => store.wonSince(first.toISOString()), shuttle_visits: () => visits(collector.shuttleDays(from)), rentals: () => month(collector.requests().filter((r) => r.from !== 'Logged by staff').map((r) => r.at)), rental_visits: () => visits(collector.rentalDays(from)) };
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return { left: last - d.getDate(), pace: d.getDate() / last, list: Object.keys(GOALS).filter((k) => goals[k]).map((k) => { let now = 0; try { now = read[k](); } catch { /* that site can't be read: its own page says so */ } return { key: k, name: GOALS[k], goal: goals[k], now }; }) };
+}
+module.exports = { goalNumbers, GOALS, siteNumbers, requestNumbers, advice };

@@ -115,6 +115,27 @@ function createCollector({ settings, fetchIt = fetch }) {
       };
     }).sort((a, b) => (a.at < b.at ? 1 : -1));
   }
-  return { shuttleDays, rentalDays, health, leads, counts, signups, requests };
+  // Each visit from start to finish, newest first, as the websites kept it: a random number, never a person.
+  const WHAT = { pricing: 'Looked at pricing', prices: 'Looked at prices', priced: 'Priced a rental', form: 'Started the form', sent: 'Sent a request' };
+  function visits(from) {
+    const out = []; const since = new Date(`${from}T00:00:00`).toISOString();
+    const put = (site, v, source, steps) => {
+      const outcome = steps.some((s) => s.what === 'sent') ? 'sent' : steps.some((s) => s.what === 'contact' || ['call', 'text-us', 'email', 'signup'].includes(s.what)) ? 'contact' : steps.some((s) => ['pricing', 'prices', 'priced', 'form'].includes(s.what)) ? 'prices' : 'looked';
+      out.push({ site, at: v.at, secs: Math.max(0, Math.round((new Date(v.last) - new Date(v.at)) / 1000)), source, device: v.device, lang: v.lang, outcome, steps: steps.filter((s) => s.name).map(({ t, kind, name, on }) => ({ t, kind, name, on })) });
+    };
+    try {
+      reading(shuttleDb(), (db, has) => {
+        if (!has('site_journeys')) return; const by = {};
+        for (const s of db.prepare('SELECT s.* FROM site_journey_steps s JOIN site_journeys j ON j.id = s.visit WHERE j.at >= ? ORDER BY s.id').iterate(since)) (by[s.visit] = by[s.visit] || []).push(s);
+        for (const v of db.prepare('SELECT * FROM site_journeys WHERE at >= ?').all(since)) put('shuttle', { ...v, last: v.last_at }, N.shuttleSource(v.source), (by[v.id] || []).map((s) => ({ t: Math.round((new Date(s.at) - new Date(v.at)) / 1000), kind: s.kind, what: s.what, name: s.kind === 'view' ? N.shuttlePage(s.what) : s.kind === 'tap' ? N.TAPS[s.what] || s.what : WHAT[s.what], on: s.kind === 'tap' && s.page ? N.shuttlePage(s.page) : undefined })));
+      });
+    } catch { /* the other site's visits still show */ }
+    try {
+      const names = pageNames(); const page = (p) => { const k = String(p).split(':')[1]; return names[k] || k; };
+      for (const v of json(rentalFile('visits.json'), { visits: [] }).visits || []) if (v.at >= since) put('rentals', v, N.rentalSource(v.source), (v.steps || []).map(([t, kind, what, p]) => ({ t, kind, what, name: kind === 'view' ? page(p) : kind === 'tap' ? N.RENTAL_TAPS[what] || what : WHAT[what], on: kind === 'tap' ? page(p) : undefined })));
+    } catch { /* same */ }
+    return out.sort((a, b) => (a.at < b.at ? 1 : -1));
+  }
+  return { visits, shuttleDays, rentalDays, health, leads, counts, signups, requests };
 }
 module.exports = { createCollector, dayOf, back, blank };
