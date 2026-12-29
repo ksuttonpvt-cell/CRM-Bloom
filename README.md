@@ -1,6 +1,6 @@
 # Bloom
 
-Your private page: the CRM for your shuttle service, and the numbers from both of your websites.
+Your private page: the CRM for your shuttle service, your rental requests, and the numbers from both of your websites.
 It runs on your own PC and only opens through Tailscale.
 
 ## Set it up (once, on the PC that runs both websites)
@@ -25,11 +25,19 @@ To switch updates off, set `autoUpdate` to `false` in `settings.json` and restar
 ## If it won't open
 Double-click **Check Bloom.bat** on the PC. It checks each part and says what to do next. Use the full address, with `http://` and the number at the end; the Tailscale IP address won't work.
 
+## What's in it
+- **Home:** both websites together: a graph by day, a bloom showing the busy hours, where people come from, what's happening now, what to do next, uptime, and a maker for tracked links (`?src=flyer` and so on).
+- **CRM:** businesses for the shuttle service, on a board you can drag cards across.
+- **Requests:** the rental requests, with names and phone numbers.
+- **Shuttle** and **Rentals:** everything about one website.
+
 ## What it reads
-- **Shuttle service:** visits, demo requests and the prospects list, from the shuttle's data folder. It only reads.
-- **Rental rates:** the site's own summary, using the report key in its data folder, for the numbers. The **Rentals** tab
-  shows its rental requests with names and phone numbers, read straight from its data folder. Bloom keeps no copy of those
+- **Shuttle service:** visits, presses, demo requests, prospects and the businesses signed up, from the shuttle's databases. It only reads.
+- **Rental rates:** `usage.json`, `requests.json` and `site.json` in its data folder. It only reads. Bloom keeps no copy of rental requests
   and can't change them: do that on the rentals site's Staff page.
+
+The websites only count per day. Every minute Bloom looks at what went up and writes it down with the time (counts only, never who),
+which is where "Happening now" and the busy hours come from. Every 5 minutes it checks that both sites answer.
 
 New businesses are copied into Bloom's CRM. What you change in Bloom stays in Bloom.
 

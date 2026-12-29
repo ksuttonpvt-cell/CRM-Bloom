@@ -13,7 +13,7 @@ function openStore(file) {
       ${Object.keys(FIELDS).map((f) => `${f} TEXT`).join(', ')}, stage TEXT NOT NULL DEFAULT 'new', follow_up TEXT, deleted INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, lead_id INTEGER NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT);
     CREATE INDEX IF NOT EXISTS history_lead ON history(lead_id, at);
-    CREATE TABLE IF NOT EXISTS kept (k TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL);`);
+`);
   const now = () => new Date().toISOString();
   const get = (id) => db.prepare('SELECT * FROM leads WHERE id = ? AND deleted = 0').get(id) || null;
   const note = (id, kind, text, at = now()) => db.prepare('INSERT INTO history (lead_id, at, kind, text) VALUES (?, ?, ?, ?)').run(id, at, kind, text || null);
@@ -34,8 +34,7 @@ function openStore(file) {
       .run(key, p.created_at || now(), now(), ...cols.map((c) => (c === 'stage' ? (Object.hasOwn(STAGES, p.stage || '') ? p.stage : 'new') : p[c] == null ? null : String(p[c])))).lastInsertRowid);
   }
   return {
-    get: (k) => { const r = db.prepare('SELECT at, v FROM kept WHERE k = ?').get(k); return r ? { at: r.at, data: JSON.parse(r.v) } : null; },
-    set: (k, v) => db.prepare('INSERT INTO kept (k, at, v) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET at = excluded.at, v = excluded.v').run(k, Date.now(), JSON.stringify(v)),
+    db,
     list: () => db.prepare('SELECT * FROM leads WHERE deleted = 0 ORDER BY follow_up IS NULL, follow_up, updated_at DESC').all(),
     one: (id) => { const lead = get(id); return lead && { lead, history: db.prepare('SELECT * FROM history WHERE lead_id = ? ORDER BY at DESC, id DESC').all(id) }; },
     add: (b) => { const c = clean(b, true); if (typeof c === 'string') return c; return all(() => insert({ source: 'Added by hand', ...c })); },

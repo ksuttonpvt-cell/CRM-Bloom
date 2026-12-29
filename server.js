@@ -4,14 +4,18 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createCollector, dayOf, RENTAL_STAGES } = require('./collect');
+const { createCollector, dayOf, back } = require('./collect');
+const { createWatch } = require('./watch');
+const { siteNumbers, requestNumbers, advice } = require('./numbers');
+const { STEPS, RENTAL_STEPS, RENTAL_STAGES } = require('./names');
 const { openStore, STAGES, TOUCHES } = require('./crm');
 const VERSION = require('./package.json').version;
 
 function createBloom({ settings, dataDir, fetchIt }) {
   fs.mkdirSync(dataDir, { recursive: true });
   const store = openStore(path.join(dataDir, 'bloom.db'));
-  const collector = createCollector({ settings, store, fetchIt });
+  const collector = createCollector({ settings, fetchIt });
+  const watch = createWatch({ db: store.db, collector });
   const status = { collected: null, problem: null };
   function collectLeads() {
     try { const n = store.take(collector.leads()); status.found = collector.counts(); status.collected = new Date().toISOString(); status.problem = null; if (n) console.log(new Date().toLocaleString(), `${n} new for the CRM.`); } catch (e) { status.problem = e.message; console.error(new Date().toLocaleString(), 'Collecting failed:', e.message); }
@@ -24,7 +28,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
       for (const f of fs.readdirSync(dir).filter((x) => /^bloom-\d{4}-\d\d-\d\d\.db$/.test(x)).sort().slice(0, -14)) fs.unlinkSync(path.join(dir, f));
     } catch (e) { console.error('Backup failed:', e.message); }
   }
-  const HTML = path.join(__dirname, 'public', 'index.html');
+  const FILES = { '/': ['index.html', 'text/html'], '/app.css': ['app.css', 'text/css'], '/charts.js': ['charts.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'] };
   const only = String(settings.onlyThisLogin || '').trim().toLowerCase();
   const send = (res, code, data) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
   const body = (req) => new Promise((ok, no) => {
@@ -32,19 +36,31 @@ function createBloom({ settings, dataDir, fetchIt }) {
     req.on('end', () => { try { const b = JSON.parse(t || '{}'); ok(b && typeof b === 'object' ? b : {}); } catch (e) { no(e); } }); req.on('error', no);
   });
 
+  // Everything the charts show, worked out fresh each time.
+  async function numbers(days) {
+    const health = await collector.health(); const from = back(days * 2 - 1); let requests = []; let requestsProblem = null;
+    try { requests = collector.requests(); } catch (e) { requestsProblem = e.message; }
+    const site = (folder, fn) => { try { return { folder, ...fn() }; } catch (e) { return { folder, ok: false, error: e.message }; } };
+    let signups = { demos: [], businesses: [] };
+    const sites = {
+      shuttle: site(settings.shuttleFolder, () => { signups = collector.signups(); return siteNumbers({ all: collector.shuttleDays(from), leadTimes: signups.demos, days, steps: STEPS, kind: 'shuttle' }); }),
+      rentals: site(settings.rentalsFolder, () => siteNumbers({ all: collector.rentalDays(from), leadTimes: requests.filter((r) => r.from !== 'Logged by staff').map((r) => r.at), days, steps: RENTAL_STEPS, kind: 'rentals' })),
+    };
+    const leads = store.list();
+    return { version: VERSION, days, today: dayOf(), at: new Date().toISOString(), sites, health, uptime: watch.uptime(), hours: watch.hours(back(days - 1)), businesses: signups.businesses, requests: { ...requestNumbers(requests, days), problem: requestsProblem },
+      crm: { ...status, total: leads.length, stages: Object.entries(STAGES).map(([key, name]) => ({ key, name, n: leads.filter((l) => l.stage === key).length })) }, advice: advice({ sites, leads, requests, health, days }) };
+  }
+
   async function handle(req, res) {
     res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     const who = String(req.headers['tailscale-user-login'] || '').toLowerCase();
     if (!who || (only && who !== only)) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Bloom only opens through Tailscale.'); }
     const url = new URL(req.url, 'http://bloom'); const p = url.pathname; const get = req.method === 'GET';
-    if (get && p === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(HTML)); }
+    if (get && Object.hasOwn(FILES, p)) { const [f, type] = FILES[p]; res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8` }); return res.end(fs.readFileSync(path.join(__dirname, 'public', f))); }
     if (!get && (!/^application\/json/.test(req.headers['content-type'] || '') || req.headers['sec-fetch-site'] === 'cross-site')) return send(res, 403, { error: 'Not allowed.' });
-    if (get && p === '/api/numbers') {
-      const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
-      const [rentals, health] = await Promise.all([collector.rentals(days), collector.health()]);
-      return send(res, 200, { days, at: new Date().toISOString(), today: dayOf(), sites: { shuttle: collector.shuttle(days), rentals }, health, crm: status, version: VERSION });
-    }
+    if (get && p === '/api/numbers') return send(res, 200, await numbers([7, 30, 90, 365].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30));
+    if (get && p === '/api/feed') return send(res, 200, { feed: watch.feed(), version: VERSION });
     if (get && p === '/api/leads') { collectLeads(); return send(res, 200, { leads: store.list(), stages: STAGES, touches: TOUCHES, today: dayOf(), status }); }
     if (get && p === '/api/requests') {
       try { return send(res, 200, { requests: collector.requests(), stages: RENTAL_STAGES }); } catch (e) { return send(res, 200, { requests: [], stages: RENTAL_STAGES, problem: e.message }); }
@@ -60,7 +76,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
     return typeof r === 'string' ? send(res, 400, { error: r }) : send(res, 200, store.one(r));
   }
   const server = http.createServer((req, res) => { handle(req, res).catch((e) => { console.error(new Date().toLocaleString(), e); if (!res.headersSent) send(res, 500, { error: 'Something went wrong in Bloom.' }); else res.end(); }); });
-  return { server, store, collectLeads, backup };
+  return { server, store, watch, collectLeads, backup };
 }
 
 if (require.main === module) {
@@ -71,7 +87,9 @@ if (require.main === module) {
   const locate = () => { const t = Date.now(); try { for (const [k, dir] of Object.entries(findSites(first))) if (settings[k] !== dir) { console.log(new Date().toLocaleString(), `Using ${dir} (was ${settings[k]}).`); settings[k] = dir; } } catch (e) { console.error('Looking for the websites failed:', e.message); } if (Date.now() - t > 5000) console.log(`Looking for the websites took ${Date.now() - t} ms.`); };
   locate(); setInterval(locate, 3600000);
   const bloom = createBloom({ settings, dataDir: path.join(__dirname, 'data') });
-  bloom.collectLeads(); bloom.backup(); setInterval(bloom.collectLeads, 5 * 60000); setInterval(bloom.backup, 3600000);
+  bloom.collectLeads(); bloom.backup(); setInterval(bloom.collectLeads, 60000); setInterval(bloom.backup, 3600000);
+  const quiet = (fn) => () => Promise.resolve().then(fn).catch((e) => console.error(new Date().toLocaleString(), e.message));
+  const look = quiet(() => bloom.watch.look()); const ping = quiet(() => bloom.watch.ping()); look(); ping(); setInterval(look, 60000); setInterval(ping, 5 * 60000); setInterval(quiet(() => bloom.watch.trim()), 6 * 3600000);
   bloom.server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Bloom is already running.' : e.message); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); });
   bloom.server.listen(settings.port, '127.0.0.1', () => console.log(`Bloom is running. Open it through Tailscale.`));
 }
