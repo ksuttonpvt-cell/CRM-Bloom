@@ -116,7 +116,7 @@ a { color: var(--main); }
   async function loadNumbers() {
     const mine = ++asked; const d = await api(`/api/numbers?days=${days}`); if (mine !== asked) return; D = d;
     $('#health').innerHTML = D.health.map((h) => `<span class="${h.up ? 'up' : 'down'}">${h.up ? '✓' : '✕'} ${esc(h.name)} ${h.up ? 'is up' : 'isn’t answering'}</span>`).join('');
-    $('#when').textContent = `${D.crm.problem ? `New demo requests couldn’t be collected: ${D.crm.problem}. ` : ''}Updated ${time(D.at)}. Refreshes every 5 minutes.`;
+    $('#when').textContent = `${D.crm.problem ? `New demo requests couldn’t be collected: ${D.crm.problem}. ` : ''}Updated ${time(D.at)}. Refreshes every 5 minutes. Bloom ${D.version}.`;
     if (!$('#web').hidden) drawWeb();
   }
   const change = (s) => { if (!s.before) return s.since ? `Counting since ${day(s.since)}` : 'Nothing counted yet'; const p = Math.round(((s.views - s.before) / s.before) * 100); return p ? `${p > 0 ? '▲' : '▼'} ${Math.abs(p)}% from the ${D.days} days before` : `Same as the ${D.days} days before`; };

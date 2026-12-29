@@ -11,7 +11,14 @@ It runs on your own PC and only opens through Tailscale.
 
 Bloom starts by itself whenever the PC does.
 
-If your websites aren't in `C:\Shuttle` and `C:\Rentals`, change the folders in `settings.json` first (use `\\` between folders).
+If your websites aren't in `C:\Shuttle` and `C:\Rentals`, change the folders in `settings.json` (setup makes it; use `\\` between folders), then run setup again.
+
+## Updates
+Bloom checks its GitHub repository every 5 minutes and installs anything new on `main` by itself, then restarts
+in a few seconds. Your data is copied first. If a new version won't start, Bloom goes back to the one before and
+skips the bad one. Your `settings.json` and `data` folder are never touched; changes made to Bloom's other files are replaced.
+It needs Git on the PC, and the repository has to stay **public** (or the PC needs its own access to it).
+To switch updates off, set `autoUpdate` to `false` in `settings.json` and restart the PC. What happened is in `data\bloom.log`.
 
 ## What it reads
 - **Shuttle service:** visits, demo requests and the prospects list, from the shuttle's data folder. It only reads.

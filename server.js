@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createCollector, dayOf } = require('./collect');
 const { openStore, STAGES, TOUCHES } = require('./crm');
+const VERSION = require('./package.json').version;
 
 function createBloom({ settings, dataDir, fetchIt }) {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -42,7 +43,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
     if (get && p === '/api/numbers') {
       const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
       const [rentals, health] = await Promise.all([collector.rentals(days), collector.health()]);
-      return send(res, 200, { days, at: new Date().toISOString(), today: dayOf(), sites: { shuttle: collector.shuttle(days), rentals }, health, crm: status });
+      return send(res, 200, { days, at: new Date().toISOString(), today: dayOf(), sites: { shuttle: collector.shuttle(days), rentals }, health, crm: status, version: VERSION });
     }
     if (get && p === '/api/leads') { collectLeads(); return send(res, 200, { leads: store.list(), stages: STAGES, touches: TOUCHES, today: dayOf() }); }
     const m = p.match(/^\/api\/leads(?:\/(\d+)(\/log)?)?$/); if (!m) return send(res, 404, { error: 'Not found.' });
@@ -60,10 +61,11 @@ function createBloom({ settings, dataDir, fetchIt }) {
 }
 
 if (require.main === module) {
-  let settings; try { settings = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { console.error('settings.json has a mistake in it:', e.message); process.exit(1); }
+  let settings; try { settings = require('./settings').load(__dirname); } catch (e) { console.error(e.message); process.exit(1); }
+  if (process.send) process.on('disconnect', () => process.exit(0)); // run.js stopped: so does this
   const bloom = createBloom({ settings, dataDir: path.join(__dirname, 'data') });
   bloom.collectLeads(); bloom.backup(); setInterval(bloom.collectLeads, 5 * 60000); setInterval(bloom.backup, 3600000);
-  bloom.server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Bloom is already running.' : e.message); process.exit(1); });
+  bloom.server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Bloom is already running.' : e.message); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); });
   bloom.server.listen(settings.port, '127.0.0.1', () => console.log(`Bloom is running. Open it through Tailscale.`));
 }
 module.exports = { createBloom };
