@@ -42,12 +42,17 @@ a { color: var(--main); }
 </style>
 </head>
 <body>
-<header><h1>Bloom</h1><nav class="row pick" id="tabs"><button data-tab="crm" aria-pressed="true">CRM</button><button data-tab="web" aria-pressed="false">Websites</button></nav><span class="row small" id="health" role="status"></span></header>
+<header><h1>Bloom</h1><nav class="row pick" id="tabs"><button data-tab="crm" aria-pressed="true">CRM</button><button data-tab="rent" aria-pressed="false">Rentals</button><button data-tab="web" aria-pressed="false">Websites</button></nav><span class="row small" id="health" role="status"></span></header>
 <main>
   <section id="crm">
     <div class="row between"><div class="row pick" id="stages"></div><button class="main" id="addBtn">Add a business</button></div>
     <input id="find" type="search" placeholder="Find a business, person, phone or city" aria-label="Find in the CRM" style="margin-top:.8rem;background:var(--card)">
     <div id="leads"></div>
+  </section>
+  <section id="rent" hidden>
+    <div class="row pick" id="rStages"></div>
+    <input id="rFind" type="search" placeholder="Find a name, phone, email or vehicle" aria-label="Find in rental requests" style="margin-top:.8rem;background:var(--card)">
+    <div id="rList"></div>
   </section>
   <section id="web" hidden>
     <div class="row pick" id="range"><button data-d="7" aria-pressed="false">7 days</button><button data-d="30" aria-pressed="true">30 days</button><button data-d="90" aria-pressed="false">90 days</button></div>
@@ -117,6 +122,25 @@ a { color: var(--main); }
   $('#stages').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { stage = b.dataset.s; drawLeads(); } };
   $('#leads').onclick = async (e) => { const b = e.target.closest('[data-id]'); if (b) try { open(await api(`/api/leads/${b.dataset.id}`)); } catch (err) { $('#when').textContent = err.message; } };
 
+  // ---------- Rental requests ----------
+  let Q = null; let rStage = '';
+  async function loadRentals() { Q = await api('/api/requests'); drawRentals(); }
+  const money = (n) => Number(n).toLocaleString([], { style: 'currency', currency: 'USD' });
+  function drawRentals() {
+    $('#rStages').innerHTML = [['', 'All', Q.requests.length], ...Object.entries(Q.stages).map(([k, v]) => [k, v, Q.requests.filter((r) => r.stage === k).length])].map(([k, v, c]) => `<button data-s="${k}" aria-pressed="${k === rStage}">${v} ${c}</button>`).join('');
+    const q = $('#rFind').value.trim().toLowerCase();
+    const list = Q.requests.filter((r) => (!rStage || r.stage === rStage) && (!q || [r.name, r.phone, r.email, r.page, r.message, ...r.vehicles.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
+    const car = (v) => `<div>${esc(v.name)}${v.start ? ` <span class="muted">${day(v.start)}${v.end && v.end !== v.start ? ` to ${day(v.end)}` : ''}</span>` : v.days ? ` <span class="muted">${many(v.days, 'day')}</span>` : ''}${v.total ? ` · ${money(v.total)}` : ''}</div>`;
+    $('#rList').innerHTML = list.slice(0, 200).map((r) => `<div class="card"><div class="row between"><b>${esc(r.name)}</b><span class="tag">${esc(Q.stages[r.stage])}</span></div>
+      <div class="small muted">${time(r.at)} · ${esc(r.from)}${r.page ? ` · ${esc(r.page)}` : ''}</div>
+      ${r.phone || r.email ? `<p class="row small">${r.phone ? `<a href="tel:${esc(r.phone.replace(/[^\d+]/g, ''))}">Call ${esc(r.phone)}</a> <a href="sms:${esc(r.phone.replace(/[^\d+]/g, ''))}">Text</a>` : ''} ${r.email ? `<a href="mailto:${esc(r.email)}">Email ${esc(r.email)}</a>` : ''}</p>` : ''}
+      ${r.vehicles.map(car).join('')}${r.wants.length ? `<p class="row small">${r.wants.map((w) => `<span class="tag" style="white-space:normal">${esc(w)}</span>`).join('')}</p>` : ''}${r.message ? `<p class="small" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.message)}</p>` : ''}</div>`).join('')
+      + (list.length > 200 ? `<p class="muted">Showing the newest 200 of ${num(list.length)}. Search to find older ones.</p>` : '')
+      || `<p class="muted" style="margin-top:1.2rem">${Q.problem ? `Bloom couldn’t read the rental requests: ${esc(Q.problem)}` : Q.requests.length ? 'Nothing matches that.' : 'No rental requests yet. They show up here by themselves.'}</p>`;
+  }
+  $('#rFind').oninput = () => Q && drawRentals();
+  $('#rStages').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { rStage = b.dataset.s; drawRentals(); } };
+
   // ---------- Websites ----------
   const KEYS = ['shuttle', 'rentals']; let D = null; let days = 30; let asked = 0;
   async function loadNumbers() {
@@ -169,12 +193,12 @@ a { color: var(--main); }
       <h3>Phone or computer</h3>${bars(s.devices.map((d) => ({ n: d.n, name: d.name[0].toUpperCase() + d.name.slice(1) })), 0, off)}<p class="small muted">Read from ${esc(s.folder)}</p></div>`;
   }
   $('#range').onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) { press($('#range'), b); days = Number(b.dataset.d); refresh(); } };
-  $('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; press($('#tabs'), b); for (const t of ['crm', 'web']) $(`#${t}`).hidden = t !== b.dataset.tab; if (D) drawWeb(); };
+  $('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; press($('#tabs'), b); for (const t of ['crm', 'rent', 'web']) $(`#${t}`).hidden = t !== b.dataset.tab; if (D && !$('#web').hidden) drawWeb(); };
   let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; if (D && !$('#web').hidden) drawWeb(); } });
 
-  async function refresh() { try { await Promise.all([loadLeads(), loadNumbers()]); } catch (e) { $('#when').textContent = e.message; } }
+  async function refresh() { try { await Promise.all([loadLeads(), loadRentals(), loadNumbers()]); } catch (e) { $('#when').textContent = e.message; } }
   setInterval(() => { if (!document.hidden && !$('#dlg').open) refresh(); }, 5 * 60000);
-  setInterval(() => { if (!document.hidden && C && !$('#dlg').open) loadLeads().catch(() => {}); }, 60000);
+  setInterval(() => { if (!document.hidden && C && !$('#dlg').open) { loadLeads().catch(() => {}); loadRentals().catch(() => {}); } }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - new Date(D.at) > 60000 && !$('#dlg').open) refresh(); });
   $('#when').textContent = 'Loading…'; refresh();
 })();

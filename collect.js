@@ -10,6 +10,7 @@ const SOURCES = { direct: 'Typed in, bookmark or app', google: 'Google', bing: '
 const TAPS = { demo: 'Book a demo', live: 'See it live', pricing: 'Pricing', signup: 'Start sign-up', signin: 'Sign in', email: 'Email', call: 'Call', 'driver-app': 'Driver app', help: 'Help & questions', language: 'Switch language', 'who-for': '“Who it’s for” pages' };
 const RENTAL_TAPS = { call: 'Call', start: 'Start your rental', email: 'Email', callback: 'Call me back', vehicles: 'See vehicles', compare: 'Compare', directions: 'Directions', brochure: 'Brochure', price: 'Get a price', question: 'Ask a question', 'brochure-qr': 'Brochure QR code', spanish: 'Spanish', print: 'Print', share: 'Share', text: 'Text', qr: 'QR code', lookup: 'Look up a request', 'all-prices': 'All prices', starter: 'Picked a starting option', 'text-us': 'Text us' };
 const BUSINESS_PAGES = { 'dealership-shuttle': 'Car dealerships', 'hotel-shuttle': 'Hotels', 'body-shop-shuttle': 'Body shops', 'repair-shop-shuttle': 'Repair and tire shops', 'airport-parking-shuttle': 'Airport parking', 'shuttle-service': 'Starting a shuttle service', 'courtesy-shuttle': 'Other businesses' };
+const RENTAL_STAGES = { inquiry: 'Inquiry', quoted: 'Quote sent', reserved: 'Reserved', completed: 'Completed', canceled: 'Didn’t rent' };
 const STEPS = [['visit', 'Visited'], ['live', 'Went to see it live'], ['pricing', 'Looked at pricing'], ['demo', 'Opened the demo page'], ['form', 'Started a form'], ['sent', 'Sent it']];
 
 const dayOf = (d = new Date()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -132,6 +133,22 @@ function createCollector({ settings, store, fetchIt = fetch }) {
     const changed = Math.max(...['', '-wal'].map((x) => { try { return fs.statSync(shuttleDb() + x).mtimeMs; } catch { return 0; } }));
     return { demos: n('demo_requests'), prospects: n('prospects'), folder: path.dirname(shuttleDb()), changed: changed ? new Date(changed).toISOString() : null };
   });
-  return { shuttle, rentals, health, leads, counts };
+  // The rental requests, read from the rentals site's own file each time. Bloom keeps no copy of them,
+  // so what's changed or removed there is changed or removed here too.
+  function requests() {
+    const file = (f) => path.join(settings.rentalsFolder, 'data', f);
+    if (!fs.existsSync(path.join(settings.rentalsFolder, 'data'))) throw new Error(`there’s no data folder in ${settings.rentalsFolder}`);
+    const list = fs.existsSync(file('requests.json')) ? JSON.parse(fs.readFileSync(file('requests.json'), 'utf8')) : [];
+    const pages = {};
+    try { for (const c of JSON.parse(fs.readFileSync(file('site.json'), 'utf8')).partners || []) { pages[c.slug] = c.label; for (const l of c.locations || []) pages[l.slug] = l.name; } } catch { /* the short names do */ }
+    const t = (v, max = 200) => (v == null ? '' : String(v).slice(0, max)); const day = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
+    return (Array.isArray(list) ? list : []).filter((r) => r && r.id && r.createdAt).map((r) => ({
+      id: t(r.id, 40), at: t(r.createdAt, 40), name: t(r.name), phone: t(r.phone, 40), email: t(r.email), message: t(r.message, 1000), stage: Object.hasOwn(RENTAL_STAGES, r.stage || '') ? r.stage : 'inquiry',
+      from: { desk: 'Kiosk', staff: 'Logged by staff' }[r.origin] || 'Website', page: r.source ? t(pages[r.source] || r.source) : '',
+      wants: [r.callback && `Call me back${r.bestTime && r.bestTime !== 'anytime' ? ` (${t(r.bestTime, 20)})` : ''}`, r.ready && 'Ready to rent', r.info && 'Just a question', r.match && 'Price match', (r.shuttle || r.ride === 'shuttle') && `Needs a ride${r.pickup ? ` from ${t(r.pickup)}` : ''}`, r.lang === 'es' && 'Prefers Spanish'].filter(Boolean),
+      vehicles: (Array.isArray(r.options) ? r.options : []).filter(Boolean).map((o) => ({ name: t(o.itemName) || 'Vehicle', start: day(o.start), end: day(o.end), days: Number(o.days) || 0, total: Number(o.total) || 0 })),
+    })).sort((a, b) => (a.at < b.at ? 1 : -1));
+  }
+  return { shuttle, rentals, health, leads, counts, requests };
 }
-module.exports = { createCollector, dayOf, back };
+module.exports = { createCollector, RENTAL_STAGES, dayOf, back };

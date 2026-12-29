@@ -4,7 +4,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createCollector, dayOf } = require('./collect');
+const { createCollector, dayOf, RENTAL_STAGES } = require('./collect');
 const { openStore, STAGES, TOUCHES } = require('./crm');
 const VERSION = require('./package.json').version;
 
@@ -46,6 +46,9 @@ function createBloom({ settings, dataDir, fetchIt }) {
       return send(res, 200, { days, at: new Date().toISOString(), today: dayOf(), sites: { shuttle: collector.shuttle(days), rentals }, health, crm: status, version: VERSION });
     }
     if (get && p === '/api/leads') { collectLeads(); return send(res, 200, { leads: store.list(), stages: STAGES, touches: TOUCHES, today: dayOf(), status }); }
+    if (get && p === '/api/requests') {
+      try { return send(res, 200, { requests: collector.requests(), stages: RENTAL_STAGES }); } catch (e) { return send(res, 200, { requests: [], stages: RENTAL_STAGES, problem: e.message }); }
+    }
     const m = p.match(/^\/api\/leads(?:\/(\d+)(\/log)?)?$/); if (!m) return send(res, 404, { error: 'Not found.' });
     const id = Number(m[1]);
     if (get && id && !m[2]) { const one = store.one(id); return one ? send(res, 200, one) : send(res, 404, { error: 'Not found.' }); }

@@ -27,7 +27,9 @@ Double-click **Check Bloom.bat** on the PC. It checks each part and says what to
 
 ## What it reads
 - **Shuttle service:** visits, demo requests and the prospects list, from the shuttle's data folder. It only reads.
-- **Rental rates:** the site's own summary, using the report key in its data folder. Counts only, never customers' names.
+- **Rental rates:** the site's own summary, using the report key in its data folder, for the numbers. The **Rentals** tab
+  shows its rental requests with names and phone numbers, read straight from its data folder. Bloom keeps no copy of those
+  and can't change them: do that on the rentals site's Staff page.
 
 New businesses are copied into Bloom's CRM. What you change in Bloom stays in Bloom.
 

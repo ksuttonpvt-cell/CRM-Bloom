@@ -73,3 +73,14 @@ test('follows the shuttle to another data folder', () => {
   }
   const c = createCollector({ settings: { ...settings, shuttleFolder: S }, store: {}, fetchIt }); fs.writeFileSync(path.join(S, '.env'), 'DB_FILE=\nPORT=3000\n'); assert.equal(c.shuttle(7).ok, true, 'blank means the usual place');
 });
+test('rental requests: read live, tidied, and never changed or kept', async () => {
+  let d = (await ask('/api/requests')).data; assert.deepEqual(d.requests, []);
+  const f = path.join(R, 'data', 'requests.json'); fs.writeFileSync(path.join(R, 'data', 'site.json'), JSON.stringify({ partners: [{ slug: 'hotels', label: 'Hotel guests', locations: [{ slug: 'inn', name: 'The Inn' }] }] }));
+  const text = JSON.stringify([{ id: 'a', createdAt: '2026-12-01T00:00:00Z', name: 'Old Pat', stage: 'constructor', origin: 'desk' }, { id: 'b', createdAt: '2026-12-20T00:00:00Z', name: 'Lee <b>', phone: '303-555-0100', source: 'inn', stage: 'quoted', ready: true, match: { proof: 'secret.png' }, history: [{ by: 'someone' }], options: [{ itemName: 'SUV', start: '2026-12-24', end: '2026-12-26', days: 2, total: 150 }, null] }, null]);
+  fs.writeFileSync(f, text); d = (await ask('/api/requests')).data;
+  assert.deepEqual(d.requests.map((r) => [r.name, r.stage, r.from, r.page]), [['Lee <b>', 'quoted', 'Website', 'The Inn'], ['Old Pat', 'inquiry', 'Kiosk', '']]);
+  assert.deepEqual(d.requests[0].vehicles, [{ name: 'SUV', start: '2026-12-24', end: '2026-12-26', days: 2, total: 150 }]); assert.deepEqual(d.requests[0].wants, ['Ready to rent', 'Price match']);
+  assert.ok(!/secret|someone/.test(JSON.stringify(d))); assert.equal(fs.readFileSync(f, 'utf8'), text); assert.equal((await ask('/api/requests', { who: '' })).status, 403); assert.equal((await ask('/api/requests', { method: 'POST', body: {} })).status, 404);
+  fs.writeFileSync(f, '['); assert.ok((await ask('/api/requests')).data.problem); fs.rmSync(f);
+  assert.ok(!(await ask('/api/leads')).text.includes('Lee <b>'), 'not mixed into the CRM');
+});
