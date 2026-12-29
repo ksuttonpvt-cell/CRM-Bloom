@@ -40,7 +40,7 @@ function createCollector({ settings, store, fetchIt = fetch }) {
     return es ? `${name} (Spanish)` : name;
   }
   function shuttle(days) {
-    const base = { name: 'Shuttle service', leads_name: 'demo requests' };
+    const base = { folder: settings.shuttleFolder, name: 'Shuttle service', leads_name: 'demo requests' };
     try {
       const from = back(days - 1); const to = dayOf();
       const v = reading(shuttleFile('shuttle.db'), (db, has) => {
@@ -58,7 +58,7 @@ function createCollector({ settings, store, fetchIt = fetch }) {
           steps: Object.fromEntries(list('site_steps', 'SELECT step, SUM(n) AS n FROM site_steps WHERE day BETWEEN ? AND ? GROUP BY step').map((s) => [s.step, s.n])),
         };
       });
-      if (!v) return { ...base, ok: false, error: `Can’t find the shuttle’s data in ${settings.shuttleFolder}. Fix shuttleFolder in Bloom’s settings.json, then restart Bloom.` };
+      if (!v) return { ...base, ok: false, error: `Can’t find the shuttle’s data in ${settings.shuttleFolder}. Is the shuttle site on this PC?` };
       const demos = reading(shuttleFile('directory.db'), (db, has) => (has('demo_requests') ? db.prepare('SELECT created_at FROM demo_requests').all().filter((d) => dayOf(d.created_at) >= from).length : 0)) || 0;
       const kinds = {}; for (const p of v.pages) { const k = BUSINESS_PAGES[p.page.replace(/^\/(es\/)?/, '')]; if (k) kinds[k] = (kinds[k] || 0) + p.n; }
       return {
@@ -75,7 +75,7 @@ function createCollector({ settings, store, fetchIt = fetch }) {
     const kept = store.get(`rentals_${days}`);
     if (kept && Date.now() - kept.at < KEEP_MS) return kept;
     let error; let key = '';
-    try { key = fs.readFileSync(path.join(settings.rentalsFolder, 'data', 'report-key.txt'), 'utf8').trim(); } catch { return { error: `Can’t find the rentals site’s report key in ${settings.rentalsFolder}\\data. Fix rentalsFolder in Bloom’s settings.json, then restart Bloom.` }; }
+    try { key = fs.readFileSync(path.join(settings.rentalsFolder, 'data', 'report-key.txt'), 'utf8').trim(); } catch { return { error: `Can’t find the rentals site’s report key in ${settings.rentalsFolder}\\data. Is the rentals site on this PC?` }; }
     try {
       const r = await fetchIt(`${settings.rentalsUrl}/api/usage-summary?days=${days}`, { headers: { 'X-Report-Token': key }, redirect: 'error', signal: AbortSignal.timeout(10000) });
       if (r.ok) { const data = await r.json(); if (!Array.isArray(data.views && data.views.byDay)) throw new Error('not a summary'); store.set(`rentals_${days}`, data); return { data, at: Date.now() }; }
@@ -84,7 +84,7 @@ function createCollector({ settings, store, fetchIt = fetch }) {
     return kept ? { ...kept, error } : { error };
   }
   async function rentals(days) {
-    const base = { name: 'Rental rates', leads_name: 'rental requests' };
+    const base = { folder: settings.rentalsFolder, name: 'Rental rates', leads_name: 'rental requests' };
     const now = await summary(days); if (!now.data) return { ...base, ok: false, error: now.error };
     const older = days < 90 ? ((await summary(120)).data || { views: { byDay: [] } }).views.byDay : [];
     const s = now.data; const L = (x) => (Array.isArray(x) ? x : []); const st = (s.funnel || {}).steps || {};

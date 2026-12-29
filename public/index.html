@@ -166,7 +166,7 @@ a { color: var(--main); }
       <h3>Where people came from</h3>${bars(s.sources)}<h3>What they pressed</h3>${bars(s.taps, 0, off)}
       <h3>How far visits get</h3>${s.steps_since ? `<p class="small muted">Counted since ${day(s.steps_since)}</p>` : ''}${bars(s.steps, s.steps[0].n, off)}
       <h3>${esc(s.interest.title)}</h3>${bars(s.interest.list)}<h3>Most viewed pages</h3>${bars(s.pages)}
-      <h3>Phone or computer</h3>${bars(s.devices.map((d) => ({ n: d.n, name: d.name[0].toUpperCase() + d.name.slice(1) })), 0, off)}</div>`;
+      <h3>Phone or computer</h3>${bars(s.devices.map((d) => ({ n: d.n, name: d.name[0].toUpperCase() + d.name.slice(1) })), 0, off)}<p class="small muted">Read from ${esc(s.folder)}</p></div>`;
   }
   $('#range').onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) { press($('#range'), b); days = Number(b.dataset.d); refresh(); } };
   $('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; press($('#tabs'), b); for (const t of ['crm', 'web']) $(`#${t}`).hidden = t !== b.dataset.tab; if (D) drawWeb(); };

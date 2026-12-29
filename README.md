@@ -11,7 +11,9 @@ It runs on your own PC and only opens through Tailscale.
 
 Bloom starts by itself whenever the PC does.
 
-If your websites aren't in `C:\Shuttle` and `C:\Rentals`, change the folders in `settings.json` (setup makes it; use `\\` between folders), then run setup again.
+Bloom finds both websites on the PC by itself, on any drive. If there are two copies of one, it uses the one whose
+data changed last. To choose the folders yourself, set `findSites` to `false` in `settings.json` and fill in
+`shuttleFolder` and `rentalsFolder` (use `\\` between folders), then restart the PC.
 
 ## Updates
 Bloom checks its GitHub repository every 5 minutes and installs anything new on `main` by itself, then restarts

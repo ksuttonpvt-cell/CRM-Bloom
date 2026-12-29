@@ -4,6 +4,7 @@
   "shuttleUrl": "http://127.0.0.1:3000",
   "rentalsFolder": "C:\\Rentals",
   "rentalsUrl": "http://127.0.0.1:3002",
+  "findSites": true,
   "onlyThisLogin": "",
   "autoUpdate": true
 }

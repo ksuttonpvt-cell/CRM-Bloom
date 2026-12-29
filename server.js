@@ -63,6 +63,10 @@ function createBloom({ settings, dataDir, fetchIt }) {
 if (require.main === module) {
   let settings; try { settings = require('./settings').load(__dirname); } catch (e) { console.error(e.message); process.exit(1); }
   if (process.send) process.on('disconnect', () => process.exit(0)); // run.js stopped: so does this
+  // Where the two websites are: looked up now and every hour, in case one is moved.
+  const { findSites } = require('./find'); const first = { ...settings };
+  const locate = () => { const t = Date.now(); try { for (const [k, dir] of Object.entries(findSites(first))) if (settings[k] !== dir) { console.log(new Date().toLocaleString(), `Using ${dir} (was ${settings[k]}).`); settings[k] = dir; } } catch (e) { console.error('Looking for the websites failed:', e.message); } if (Date.now() - t > 5000) console.log(`Looking for the websites took ${Date.now() - t} ms.`); };
+  locate(); setInterval(locate, 3600000);
   const bloom = createBloom({ settings, dataDir: path.join(__dirname, 'data') });
   bloom.collectLeads(); bloom.backup(); setInterval(bloom.collectLeads, 5 * 60000); setInterval(bloom.backup, 3600000);
   bloom.server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Bloom is already running.' : e.message); process.exit(e.code === 'EADDRINUSE' ? 3 : 1); });
