@@ -68,3 +68,12 @@ test('a second copy of the backup, somewhere else', async () => {
   const b = new DatabaseSync(path.join(dir, `bloom-${dayOf()}.db`), { readOnly: true }); b.prepare('SELECT COUNT(*) FROM leads').get(); b.close();
   fs.writeFileSync(path.join(root, 'afile'), ''); assert.equal((await ask('/api/settings/copy', { method: 'PUT', body: { dir: path.join(root, 'afile', 'x') } })).status, 400); assert.equal((await ask('/api/settings/copy', { method: 'PUT', body: { dir: '' } })).data.copy.dir, null);
 });
+test('busy days ahead, worked out with the rentals site’s own code', async () => {
+  assert.equal((await ask('/api/numbers')).data.busy, null, 'an older rentals site');
+  fs.mkdirSync(path.join(root, 'R', 'public'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'R', 'public', 'shared.js'), `const add=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};module.exports={addDaysIso:add,storeNow:()=>({iso:'2027-01-01'}),settingsOf:s=>s.settings,fleetKey:n=>n.toLowerCase(),fleetOf:s=>Object.fromEntries(Object.entries(s.fleet).map(([k,v])=>[k.toLowerCase(),v])),allItems:s=>s.sections.flatMap(x=>x.items).map(item=>({item})),busyShare:()=>({'big suv':{'2027-01-02':0.8,'2027-01-03':1}}),surgePct:(g,v)=>g.steps.reduce((p,s)=>v*100>=s.at?s.pct:p,0)}`);
+  const site = (surge) => fs.writeFileSync(path.join(R, 'site.json'), JSON.stringify({ settings: { fleet: { 'Big SUV': 5, compact: 2, none: 0 }, surge }, sections: [{ items: [{ name: 'Big SUV' }, { name: 'Compact' }] }] }));
+  site(); let b = (await ask('/api/numbers')).data.busy; assert.equal(b.on, false); assert.deepEqual(b.cars.map((c) => [c.name, c.own]), [['Big SUV', 5], ['Compact', 2]]); assert.deepEqual(b.cars[0].days.slice(0, 4), [{ booked: 0, up: 0 }, { booked: 80, up: 10 }, { booked: 100, up: 20 }, { booked: 0, up: 0 }]); assert.equal(b.list.length, 60);
+  site({ on: true, steps: [{ at: 95, pct: 30 }] }); b = (await ask('/api/numbers')).data.busy; assert.equal(b.on, true); assert.deepEqual(b.cars[0].days.slice(1, 3).map((d) => d.up), [0, 30]);
+  fs.writeFileSync(path.join(root, 'R', 'public', 'shared.js'), 'broken('); assert.equal((await ask('/api/numbers')).data.busy, null, 'and the rest still works');
+});

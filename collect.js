@@ -136,6 +136,20 @@ function createCollector({ settings, fetchIt = fetch }) {
     } catch { /* same */ }
     return out.sort((a, b) => (a.at < b.at ? 1 : -1));
   }
-  return { visits, shuttleDays, rentalDays, health, leads, counts, signups, requests };
+  // How booked each vehicle is on each of the next 60 days, and where busy-day pricing would raise its
+  // rate. Worked out with the rentals site's own code (public/shared.js), so the two always agree.
+  let rates = null;
+  function busy() {
+    const file = path.join(settings.rentalsFolder, 'public', 'shared.js'); if (!fs.existsSync(file)) return null;
+    const at = `${file}|${fs.statSync(file).mtimeMs}`; if (!rates || rates.at !== at) { delete require.cache[require.resolve(file)]; rates = { at, R: require(file) }; }
+    const { R } = rates; if (!['busyShare', 'surgePct', 'settingsOf', 'storeNow', 'fleetKey', 'fleetOf', 'allItems', 'addDaysIso'].every((k) => typeof R[k] === 'function')) return null; // an older rentals site
+    const site = json(rentalFile('site.json'), null); if (!site) return null; const st = R.settingsOf(site); const own = st.surge || {};
+    const steps = (own.steps && own.steps.length ? own.steps : [{ at: 75, pct: 10 }, { at: 90, pct: 20 }]).map((s) => ({ at: Number(s.at), pct: Number(s.pct) })).filter((s) => s.pct > 0).sort((a, b) => a.at - b.at);
+    const from = R.storeNow().iso; const list = Array.from({ length: 60 }, (_, i) => R.addDaysIso(from, i)); const names = {}; for (const x of R.allItems({ sections: site.sections || [] })) names[R.fleetKey(x.item.name)] = names[R.fleetKey(x.item.name)] || x.item.name;
+    const fleet = R.fleetOf(st); const share = R.busyShare(json(rentalFile('requests.json'), []), st, from, 60);
+    const cars = [...new Set([...Object.keys(fleet).filter((k) => Number(fleet[k]) > 0), ...Object.keys(share)])].map((k) => ({ name: names[k] || k, own: Number(fleet[k]) || 0, days: list.map((d) => { const v = Number((share[k] || {})[d]) || 0; return { booked: Math.round(v * 100), up: R.surgePct({ steps }, v) || 0 }; }) }));
+    return { on: !!own.on, steps, list, cars: cars.sort((a, b) => b.days.reduce((t, d) => t + d.booked, 0) - a.days.reduce((t, d) => t + d.booked, 0)) };
+  }
+  return { visits, busy, shuttleDays, rentalDays, health, leads, counts, signups, requests };
 }
 module.exports = { createCollector, dayOf, back, blank };

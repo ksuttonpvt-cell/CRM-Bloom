@@ -89,6 +89,18 @@ const Charts = (() => {
     for (let h = 0; h < 24; h += W < 520 ? 6 : 3) body += `<text x="${L + h * cw + 1}" y="${H - 6}">${clock(h)}</text>`;
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(title)}">${body}</svg>`; hover(el, tips);
   }
+  // One row per vehicle, one square per day: brighter is more booked. A bar above a square: the price goes up that day.
+  function strip(el, { list, cars, on }) {
+    if (!cars.length) return none(el, 'No vehicles are counted yet. Set how many of each you own on the rentals site’s Calendar page.');
+    const W = Math.max(280, el.clientWidth); const narrow = W < 720; const L = narrow ? 0 : 210; const per = narrow ? 30 : 60; const rows = Math.ceil(list.length / per); const cw = (W - L) / per; const ch = Math.min(26, Math.max(18, cw * 1.25)); const ramp = ['#2a1a44', '#3f2a68', '#57399a', '#7350c4', '#9477e6', '#bda6ff']; const tips = []; let y = 0; let body = '';
+    for (const c of cars) {
+      const name = `${c.name}${c.own ? ` (${c.own})` : ''}`; if (narrow) { body += `<text class="val" x="0" y="${y + 14}">${esc(name)}</text>`; y += 22; } else body += `<text class="val" x="0" y="${y + ch / 2 + 9}">${esc(name.length > 28 ? `${name.slice(0, 27)}…` : name)}</text>`;
+      c.days.forEach((d, i) => { const x = L + (i % per) * cw; const top = y + 5 + Math.floor(i / per) * (ch + 7); if (d.up) body += `<rect x="${x + 1}" y="${top - 4}" width="${cw - 2}" height="3" rx="1.5" fill="#e76624"/>`; body += `<rect class="mk" data-i="${tips.length}" x="${x + 1}" y="${top}" width="${cw - 2}" height="${ch}" rx="3" fill="${d.booked ? ramp[Math.min(5, 1 + Math.floor(d.booked / 25))] : ramp[0]}"/>`; tips.push(`<b>${day(list[i], { weekday: 'short', month: 'short', day: 'numeric' })}</b><div>${esc(c.name)}</div><div><span>Booked</span><b>${d.booked}%</b></div>${d.up ? `<div><span>${on ? 'Price goes up' : 'Would go up'}</span><b>${d.up}%</b></div>` : ''}`); });
+      y += rows * (ch + 7) + (narrow ? 10 : 6);
+    }
+    for (let i = 0; i < per - 3; i += 7) if (L + i * cw + 44 < W) body += `<text x="${L + i * cw + 1}" y="${y + 14}">${day(list[i])}</text>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${y + 20}" height="${y + 20}" role="img" aria-label="How booked each vehicle is over the next 60 days">${body}</svg>`; hover(el, tips);
+  }
   // A small line with no axes, for a tile.
   function spark(values, color) {
     const v = values.map((x) => x || 0); const max = Math.max(1, ...v); const p = v.map((q, i) => `${((i * 200) / Math.max(1, v.length - 1)).toFixed(1)},${(40 - (q / max) * 34).toFixed(1)}`).join('L');
@@ -117,5 +129,5 @@ const Charts = (() => {
     nodes.forEach((col, i) => { marks += `<text x="${i === end ? W : xs[i]}" y="14" text-anchor="${i === end ? 'end' : 'start'}">${esc(cols[i].title)}</text>`; for (const o of Object.values(col)) { const cut = small && o.name.length > 17 ? `${o.name.slice(0, 16)}…` : o.name; marks += `<rect x="${o.x}" y="${o.y}" width="${w}" height="${o.h}" rx="3" fill="${o.color}"/><text class="val halo" style="font-size:${small ? 11.5 : 13}px" x="${i === end ? o.x - 7 : o.x + w + 7}" y="${o.y + o.h / 2 + 4}" text-anchor="${i === end ? 'end' : 'start'}">${esc(cut)} ${num(o.n)}</text>`; } });
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(title)}">${links}${marks}</svg>`; hover(el, tips);
   }
-  return { ring, flow, area, columns, donut, bloom, heat, spark, bars, esc, num, day, key, clock, hide };
+  return { strip, ring, flow, area, columns, donut, bloom, heat, spark, bars, esc, num, day, key, clock, hide };
 })();

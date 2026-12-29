@@ -29,7 +29,7 @@ Double-click **Check Bloom.bat** on the PC. It checks each part and says what to
 - **Home:** both websites together: a graph by day, a bloom showing the busy hours, where people come from, what's happening now, what to do next, uptime, and a maker for tracked links (`?src=flyer` and so on).
 - **Visits:** each visit from start to finish: where it came from, the pages, the presses and how it ended. A visit is a random number, never a person; the websites delete it after 90 days.
 - **CRM:** businesses for the shuttle service, on a board you can drag cards across.
-- **Requests:** the rental requests, with names and phone numbers.
+- **Requests:** the rental requests, with names and phone numbers, and how booked each vehicle is over the next 60 days, with where busy-day pricing raises the price (worked out with the rentals site's own `public/shared.js`).
 - **Shuttle** and **Rentals:** everything about one website.
 
 ## Settings (the button at the top)

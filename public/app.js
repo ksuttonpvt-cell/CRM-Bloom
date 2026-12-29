@@ -186,13 +186,20 @@
 
   // ---------- Rental requests ----------
   let rStage = ''; let rFind = '';
+  function busyHtml() {
+    const b = D.busy; if (!b) return ''; const runs = []; const nice = (d) => day(d, { month: 'short', day: 'numeric' });
+    for (const c of b.cars) c.days.forEach((d, i) => { if (!d.up) return; const r = runs[runs.length - 1]; if (r && r.name === c.name && r.up === d.up && r.to === i - 1) r.to = i; else runs.push({ name: c.name, up: d.up, from: i, to: i }); }); runs.sort((x, y) => x.from - y.from);
+    const row = (r) => `<div class="bar"><span>${esc(r.name)} <small>${nice(b.list[r.from])}${r.to !== r.from ? ` to ${nice(b.list[r.to])}` : ''}</small></span><b>+${r.up}%</b></div>`;
+    return `<section class="panel"><header><h2>Busy days ahead</h2><span class="tag">Busy-day pricing is ${b.on ? 'on' : 'off'}</span><p class="small muted">The next 60 days. Brighter is more booked. An orange bar means the price ${b.on ? 'goes' : 'would go'} up that day: ${b.steps.map((s) => `+${num(s.pct)}% from ${num(s.at)}% booked`).join(', ')}.</p></header><div id="busy" class="chart"></div>${runs.length ? `<h3>${b.on ? 'Going up' : 'Would go up if you turn it on'}</h3>${runs.slice(0, 6).map(row).join('')}${runs.length > 6 ? `<details><summary>Show ${runs.length - 6} more</summary>${runs.slice(6).map(row).join('')}</details>` : ''}` : '<p class="none">No days are busy enough to change a price.</p>'}<p class="small muted">Turn it on or change the numbers on the rentals site: <a href="https://rentalsaroundtown.com/staff" target="_blank" rel="noopener noreferrer">Staff → Prices</a>.</p></section>`;
+  }
   function requests(el) {
     const r = D.requests; const tile = (n, v, t) => `<section class="panel tile s3"><span class="small muted">${n}</span><span class="num">${v}</span><span class="small muted">${t}</span></section>`;
     el.innerHTML = `${tile('Requests', num(r.total), `in ${D.days} days`)}${tile('Waiting for an answer', num(r.waiting), 'still marked Inquiry')}${tile('Went on to rent', r.decided ? `${Math.round((r.won / r.decided) * 100)}%` : '–', r.decided ? `${r.won} of ${r.decided} decided` : 'none decided yet')}${r.revenue ? tile('Charged', money(r.revenue), 'on completed rentals') : tile('Usual time to answer', r.reply_hours == null ? '–' : r.reply_hours < 1 ? `${Math.round(r.reply_hours * 60)} min` : `${num(r.reply_hours)} hr`, 'from the request to the first step')}
-      ${panel('s7', 'rDays', `Requests ${per()}`)}${panel('s5', 'rPie', 'Where they stand')}${panel('s4 half', 'rCars', 'Vehicles asked for')}${panel('s4 half', 'rPages', 'Which page they used')}${panel('s4', 'rLost', 'Why some didn’t rent')}
+      ${panel('s7', 'rDays', `Requests ${per()}`)}${panel('s5', 'rPie', 'Where they stand')}${busyHtml()}${panel('s4 half', 'rCars', 'Vehicles asked for')}${panel('s4 half', 'rPages', 'Which page they used')}${panel('s4', 'rLost', 'Why some didn’t rent')}
       <section class="panel"><header><h2>Every request</h2><div id="rStages" class="row pick"></div></header><input id="rFind" type="search" placeholder="Find a name, phone, email or vehicle" aria-label="Find a rental request" value="${esc(rFind)}"><div id="rList" class="cards"></div></section>`;
     const c = SITE.rentals.color; const b = buckets(r.days); Charts.columns($('#rDays'), { labels: b.map((x) => x.label), series: [{ name: 'Requests', color: c, values: b.map((x) => total(x, (d) => d.n)) }], title: 'Rental requests' });
     Charts.donut($('#rPie'), { parts: r.stages.map((s, i) => ({ name: s.name, n: s.n, color: STAGE[i] })), unit: 'requests', title: 'Rental requests by stage' });
+    if (D.busy) Charts.strip($('#busy'), D.busy);
     Charts.bars($('#rCars'), { list: r.vehicles, color: c, empty: 'None in these days.' }); Charts.bars($('#rPages'), { list: r.pages, color: c, empty: 'None in these days.' }); Charts.bars($('#rLost'), { list: r.lost, color: c, empty: 'No reasons picked. Choose one on the rentals site’s Staff page when a request doesn’t rent.' });
     $('#rFind').oninput = (e) => { rFind = e.target.value; listRequests(); }; $('#rStages').onclick = (e) => { const x = e.target.closest('[data-s]'); if (x) { rStage = x.dataset.s; listRequests(); } }; listRequests();
   }

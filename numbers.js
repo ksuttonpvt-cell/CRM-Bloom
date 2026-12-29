@@ -38,13 +38,14 @@ function requestNumbers(list, days) {
 }
 
 // What needs doing, and what the numbers suggest. Each says the numbers it's based on, and small ones are left alone.
-function advice({ sites, leads, requests, health, days }) {
+function advice({ sites, leads, requests, health, days, busy }) {
   const out = []; const put = (level, tab, title, text) => out.push({ level, tab, title, text }); const today = dayOf(); const old = (at, h) => Date.now() - new Date(at) > h * 36e5; const s = (n, w, ws = `${w}s`) => `${n} ${n === 1 ? w : ws}`;
   const NAME = { shuttle: 'shuttle', rentals: 'rental' };
   for (const h of health) if (!h.up) put('now', h.site, `Your ${NAME[h.site]} website isn’t answering`, 'Open its control window on the PC and start it again.');
   const due = leads.filter((l) => l.follow_up && l.follow_up <= today && !['customer', 'lost'].includes(l.stage)); if (due.length) put('now', 'crm', `Follow up with ${due.length === 1 ? due[0].business : s(due.length, 'business', 'businesses')}`, 'The date you picked is here.');
   const fresh = leads.filter((l) => l.stage === 'new' && old(l.created_at, 24)); if (fresh.length) put('now', 'crm', `${fresh.length === 1 ? `${fresh[0].business} hasn’t` : `${fresh.length} new businesses haven’t`} been contacted`, 'They’ve been waiting more than a day.');
   const waiting = requests.filter((r) => r.stage === 'inquiry' && old(r.at, 24)); if (waiting.length) put('now', 'requests', `${s(waiting.length, 'rental request')} waiting for an answer`, 'Still marked Inquiry after more than a day.');
+  if (busy && !busy.on) { const tight = busy.cars.map((c) => ({ name: c.name, n: c.days.slice(0, 30).filter((d) => d.up).length })).filter((c) => c.n >= 3); if (tight.length) put('idea', 'requests', `${tight.length === 1 ? tight[0].name : `${tight.length} kinds of vehicle`} will be nearly booked out`, `On ${Math.max(...tight.map((c) => c.n))} of the next 30 days. Busy-day pricing is off, so those days cost the same as quiet ones.`); }
   for (const [k, x] of Object.entries(sites)) {
     if (!x.ok) continue; const v = x.totals.visits; const src = Object.fromEntries(x.sources.map((q) => [q.name, q.n])); const pct = (n, of) => Math.round((n / of) * 100);
     if (v >= 30) {

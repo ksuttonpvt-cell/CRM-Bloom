@@ -70,9 +70,9 @@ function createBloom({ settings, dataDir, fetchIt }) {
       shuttle: site(settings.shuttleFolder, () => { signups = collector.signups(); return siteNumbers({ all: collector.shuttleDays(from), leadTimes: signups.demos, days, steps: STEPS, kind: 'shuttle' }); }),
       rentals: site(settings.rentalsFolder, () => siteNumbers({ all: collector.rentalDays(from), leadTimes: requests.filter((r) => r.from !== 'Logged by staff').map((r) => r.at), days, steps: RENTAL_STEPS, kind: 'rentals' })),
     };
-    const leads = store.list();
-    return { version: VERSION, days, today: dayOf(), at: new Date().toISOString(), sites, health, uptime: watch.uptime(), hours: watch.hours(back(days - 1)), businesses: signups.businesses, google: google.data(), goals: goalNumbers({ goals: store.prefs.get('goals') || {}, collector, store }), requests: { ...requestNumbers(requests, days), problem: requestsProblem },
-      crm: { ...status, total: leads.length, stages: Object.entries(STAGES).map(([key, name]) => ({ key, name, n: leads.filter((l) => l.stage === key).length })) }, advice: advice({ sites, leads, requests, health, days }) };
+    const leads = store.list(); let busy = null; try { busy = collector.busy(); } catch (e) { console.error('Busy days:', e.message); }
+    return { busy, version: VERSION, days, today: dayOf(), at: new Date().toISOString(), sites, health, uptime: watch.uptime(), hours: watch.hours(back(days - 1)), businesses: signups.businesses, google: google.data(), goals: goalNumbers({ goals: store.prefs.get('goals') || {}, collector, store }), requests: { ...requestNumbers(requests, days), problem: requestsProblem },
+      crm: { ...status, total: leads.length, stages: Object.entries(STAGES).map(([key, name]) => ({ key, name, n: leads.filter((l) => l.stage === key).length })) }, advice: advice({ sites, leads, requests, health, days, busy }) };
   }
 
   async function handle(req, res) {
