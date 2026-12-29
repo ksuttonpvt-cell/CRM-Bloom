@@ -83,7 +83,13 @@ a { color: var(--main); }
     const list = (stage === 'due' ? due : C.leads.filter((l) => !stage || l.stage === stage)).filter((l) => !q || [l.business, l.contact, l.phone, l.email, l.city].join(' ').toLowerCase().includes(q));
     $('#leads').innerHTML = list.map((l) => `<button class="lead" data-id="${l.id}"><span class="row between"><b>${esc(l.business)}</b><span class="tag">${esc(C.stages[l.stage])}</span></span>
       <span class="small muted">${[l.contact, l.phone, l.city, l.source].filter(Boolean).map(esc).join(' · ')}</span>${l.follow_up ? `<br><span class="small ${due.includes(l) ? 'down' : 'muted'}">Follow up ${l.follow_up === C.today ? 'today' : day(l.follow_up)}</span>` : ''}</button>`).join('')
-      || `<p class="muted" style="margin-top:1.2rem">${C.leads.length ? 'Nobody matches that.' : 'No businesses yet. Demo requests from your shuttle website show up here by themselves, or add one yourself.'}</p>`;
+      || `<p class="muted" style="margin-top:1.2rem">${C.leads.length ? 'Nobody matches that.' : empty()}</p>`;
+  }
+  const many = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
+  function empty() {
+    const s = C.status || {}; if (s.problem) return `Bloom couldn’t read your shuttle website’s list: ${esc(s.problem)}`;
+    const f = s.found || { demos: 0, prospects: 0 };
+    return `${f.demos || f.prospects ? 'Everything here was removed.' : 'No businesses yet.'} Your shuttle website has ${many(f.demos, 'demo request')} and ${many(f.prospects, 'prospect')} (checked ${time(s.collected)}). New ones show up here within a minute, or add one yourself.`;
   }
   const inputs = (l = {}) => `<label>Business<input name="business" required maxlength="120" value="${esc(l.business)}"></label><label>Person<input name="contact" maxlength="100" value="${esc(l.contact)}"></label>
     <label>Phone<input name="phone" type="tel" maxlength="40" value="${esc(l.phone)}"></label><label>Email<input name="email" type="email" maxlength="200" value="${esc(l.email)}"></label>
@@ -168,6 +174,7 @@ a { color: var(--main); }
 
   async function refresh() { try { await Promise.all([loadLeads(), loadNumbers()]); } catch (e) { $('#when').textContent = e.message; } }
   setInterval(() => { if (!document.hidden && !$('#dlg').open) refresh(); }, 5 * 60000);
+  setInterval(() => { if (!document.hidden && C && !$('#dlg').open) loadLeads().catch(() => {}); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - new Date(D.at) > 60000 && !$('#dlg').open) refresh(); });
   $('#when').textContent = 'Loading…'; refresh();
 })();

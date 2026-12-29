@@ -44,6 +44,7 @@ test('the CRM: collects once, keeps Bloom’s changes, add, log, follow up, remo
   one = (await ask(`/api/leads/${maple.id}/log`, { method: 'POST', body: { kind: 'visit', text: 'Met Pat' } })).data; assert.equal(one.history[0].text, 'Met Pat');
   assert.equal((await ask('/api/leads', { method: 'POST', body: { business: 'New Inn', phone: '555' } })).data.lead.source, 'Added by hand');
   for (const b of [{}, { business: ' ' }, { business: 'A', stage: 'constructor' }, { business: 'A', email: 'nope' }, { business: 'A', follow_up: 'soon' }]) assert.equal((await ask('/api/leads', { method: 'POST', body: b })).status, 400, JSON.stringify(b));
+  assert.deepEqual(d.status.found, { demos: 1, prospects: 2 }); assert.equal(d.status.problem, null);
   const oak = d.leads.find((l) => l.business === 'Oak Hotel'); assert.equal((await ask(`/api/leads/${oak.id}`, { method: 'DELETE' })).status, 200); assert.equal((await ask(`/api/leads/${oak.id}`, { method: 'DELETE' })).status, 404);
   ddb.exec(`INSERT INTO demo_requests VALUES (2, '${new Date().toISOString()}', 'Lee', 'Birch Body Shop', 'lee@x.test', '', 'other', '1', 'Mornings', '')`);
   d = (await ask('/api/leads')).data; assert.deepEqual(d.leads.map((l) => l.business).sort(), ['Birch Body Shop', 'Maple Motors', 'New Inn'], 'new one collected, removed one stays removed');
@@ -59,3 +60,8 @@ test('both websites’ numbers, and what happens when one is down', async () => 
   d = (await ask('/api/numbers?days=7')).data; assert.deepEqual(d.sites.shuttle.taps, [{ name: 'Book a demo', on: 'Home page', n: 3 }]); assert.equal(d.sites.shuttle.steps[0].n, 9); assert.equal(d.sites.shuttle.presses_off, false);
 });
 test('a daily copy of Bloom’s data', () => { bloom.backup(); bloom.backup(); const [f] = fs.readdirSync(path.join(root, 'data', 'backups')); const b = new DatabaseSync(path.join(root, 'data', 'backups', f)); assert.ok(b.prepare('SELECT COUNT(*) AS n FROM leads').get().n >= 3); b.close(); });
+test('says so when the shuttle’s list isn’t there', async () => {
+  const b = createBloom({ settings: { ...settings, shuttleFolder: path.join(root, 'nowhere') }, dataDir: path.join(root, 'data3'), fetchIt }); await new Promise((r) => { b.server.listen(0, '127.0.0.1', r); });
+  const mine = port; port = b.server.address().port; const d = (await ask('/api/leads')).data; port = mine; b.server.close(); b.store.close();
+  assert.deepEqual(d.leads, []); assert.match(d.status.problem, /no directory\.db/);
+});

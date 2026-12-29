@@ -14,7 +14,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
   const collector = createCollector({ settings, store, fetchIt });
   const status = { collected: null, problem: null };
   function collectLeads() {
-    try { const n = store.take(collector.leads()); status.collected = new Date().toISOString(); status.problem = null; if (n) console.log(new Date().toLocaleString(), `${n} new for the CRM.`); } catch (e) { status.problem = e.message; console.error(new Date().toLocaleString(), 'Collecting failed:', e.message); }
+    try { const n = store.take(collector.leads()); status.found = collector.counts(); status.collected = new Date().toISOString(); status.problem = null; if (n) console.log(new Date().toLocaleString(), `${n} new for the CRM.`); } catch (e) { status.problem = e.message; console.error(new Date().toLocaleString(), 'Collecting failed:', e.message); }
   }
   // One copy a day of Bloom's own data, kept 14 days.
   function backup() {
@@ -45,7 +45,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
       const [rentals, health] = await Promise.all([collector.rentals(days), collector.health()]);
       return send(res, 200, { days, at: new Date().toISOString(), today: dayOf(), sites: { shuttle: collector.shuttle(days), rentals }, health, crm: status, version: VERSION });
     }
-    if (get && p === '/api/leads') { collectLeads(); return send(res, 200, { leads: store.list(), stages: STAGES, touches: TOUCHES, today: dayOf() }); }
+    if (get && p === '/api/leads') { collectLeads(); return send(res, 200, { leads: store.list(), stages: STAGES, touches: TOUCHES, today: dayOf(), status }); }
     const m = p.match(/^\/api\/leads(?:\/(\d+)(\/log)?)?$/); if (!m) return send(res, 404, { error: 'Not found.' });
     const id = Number(m[1]);
     if (get && id && !m[2]) { const one = store.one(id); return one ? send(res, 200, one) : send(res, 404, { error: 'Not found.' }); }

@@ -105,6 +105,7 @@ function createCollector({ settings, store, fetchIt = fetch }) {
 
   // Businesses that asked for a demo, and the ones already on the shuttle's own list, for the CRM.
   function leads() {
+    if (!fs.existsSync(shuttleFile('directory.db'))) throw new Error(`there’s no directory.db in ${path.join(settings.shuttleFolder, 'data')}`);
     return reading(shuttleFile('directory.db'), (db, has) => {
       const out = [];
       if (has('prospects')) for (const p of db.prepare('SELECT * FROM prospects ORDER BY id').all()) {
@@ -118,6 +119,10 @@ function createCollector({ settings, store, fetchIt = fetch }) {
       return out;
     }) || [];
   }
-  return { shuttle, rentals, health, leads };
+  // How many the shuttle has, so an empty CRM can say why it's empty.
+  const counts = () => reading(shuttleFile('directory.db'), (db, has) => {
+    const n = (t) => (has(t) ? db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n : 0); return { demos: n('demo_requests'), prospects: n('prospects') };
+  });
+  return { shuttle, rentals, health, leads, counts };
 }
 module.exports = { createCollector, dayOf, back };
