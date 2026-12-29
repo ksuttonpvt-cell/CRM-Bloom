@@ -25,7 +25,14 @@ function reading(file, fn) {
 }
 
 function createCollector({ settings, store, fetchIt = fetch }) {
-  const shuttleFile = (f) => path.join(settings.shuttleFolder, 'data', f);
+  // The shuttle keeps its data in its data folder, unless DB_FILE in its .env says somewhere else.
+  // Only that one line of the file is used.
+  function shuttleDb() {
+    let m = null; try { m = fs.readFileSync(path.join(settings.shuttleFolder, '.env'), 'utf8').match(/^\s*(?:export\s+)?DB_FILE[ \t]*=[ \t]*(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^#\r\n]*))/m); } catch { /* no .env: the usual place */ }
+    const f = m && (m[1] || m[2] || m[3] || '').trim();
+    return f ? path.resolve(settings.shuttleFolder, f) : path.join(settings.shuttleFolder, 'data', 'shuttle.db');
+  }
+  const shuttleFile = (f) => (f === 'shuttle.db' ? shuttleDb() : path.join(path.dirname(shuttleDb()), f));
 
   function pageName(p) {
     const es = /^\/es(\/|$)/.test(p); const k = p.replace(/^\/(es(\/|$))?/, '');
@@ -105,7 +112,7 @@ function createCollector({ settings, store, fetchIt = fetch }) {
 
   // Businesses that asked for a demo, and the ones already on the shuttle's own list, for the CRM.
   function leads() {
-    if (!fs.existsSync(shuttleFile('directory.db'))) throw new Error(`there’s no directory.db in ${path.join(settings.shuttleFolder, 'data')}`);
+    if (!fs.existsSync(shuttleFile('directory.db'))) throw new Error(`there’s no directory.db in ${path.dirname(shuttleDb())}`);
     return reading(shuttleFile('directory.db'), (db, has) => {
       const out = [];
       if (has('prospects')) for (const p of db.prepare('SELECT * FROM prospects ORDER BY id').all()) {
@@ -121,7 +128,9 @@ function createCollector({ settings, store, fetchIt = fetch }) {
   }
   // How many the shuttle has, so an empty CRM can say why it's empty.
   const counts = () => reading(shuttleFile('directory.db'), (db, has) => {
-    const n = (t) => (has(t) ? db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n : 0); return { demos: n('demo_requests'), prospects: n('prospects') };
+    const n = (t) => (has(t) ? db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n : 0); 
+    const changed = Math.max(...['', '-wal'].map((x) => { try { return fs.statSync(shuttleDb() + x).mtimeMs; } catch { return 0; } }));
+    return { demos: n('demo_requests'), prospects: n('prospects'), folder: path.dirname(shuttleDb()), changed: changed ? new Date(changed).toISOString() : null };
   });
   return { shuttle, rentals, health, leads, counts };
 }

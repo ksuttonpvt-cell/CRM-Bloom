@@ -89,7 +89,7 @@ a { color: var(--main); }
   function empty() {
     const s = C.status || {}; if (s.problem) return `Bloom couldn’t read your shuttle website’s list: ${esc(s.problem)}`;
     const f = s.found || { demos: 0, prospects: 0 };
-    return `${f.demos || f.prospects ? 'Everything here was removed.' : 'No businesses yet.'} Your shuttle website has ${many(f.demos, 'demo request')} and ${many(f.prospects, 'prospect')} (checked ${time(s.collected)}). New ones show up here within a minute, or add one yourself.`;
+    return `${f.demos || f.prospects ? 'Everything here was removed.' : 'No businesses yet.'} Your shuttle website has ${many(f.demos, 'demo request')} and ${many(f.prospects, 'prospect')} (checked ${time(s.collected)}). New ones show up here within a minute, or add one yourself.${f.folder ? `<br><span class="small">Looking in ${esc(f.folder)}${f.changed ? `, last changed ${time(f.changed)}` : ''}.</span>` : ''}`;
   }
   const inputs = (l = {}) => `<label>Business<input name="business" required maxlength="120" value="${esc(l.business)}"></label><label>Person<input name="contact" maxlength="100" value="${esc(l.contact)}"></label>
     <label>Phone<input name="phone" type="tel" maxlength="40" value="${esc(l.phone)}"></label><label>Email<input name="email" type="email" maxlength="200" value="${esc(l.email)}"></label>

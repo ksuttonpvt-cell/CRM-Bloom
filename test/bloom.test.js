@@ -44,7 +44,7 @@ test('the CRM: collects once, keeps Bloom’s changes, add, log, follow up, remo
   one = (await ask(`/api/leads/${maple.id}/log`, { method: 'POST', body: { kind: 'visit', text: 'Met Pat' } })).data; assert.equal(one.history[0].text, 'Met Pat');
   assert.equal((await ask('/api/leads', { method: 'POST', body: { business: 'New Inn', phone: '555' } })).data.lead.source, 'Added by hand');
   for (const b of [{}, { business: ' ' }, { business: 'A', stage: 'constructor' }, { business: 'A', email: 'nope' }, { business: 'A', follow_up: 'soon' }]) assert.equal((await ask('/api/leads', { method: 'POST', body: b })).status, 400, JSON.stringify(b));
-  assert.deepEqual(d.status.found, { demos: 1, prospects: 2 }); assert.equal(d.status.problem, null);
+  assert.equal(d.status.found.demos, 1); assert.equal(d.status.found.prospects, 2); assert.equal(d.status.found.folder, path.join(S, 'data')); assert.ok(d.status.found.changed); assert.equal(d.status.problem, null);
   const oak = d.leads.find((l) => l.business === 'Oak Hotel'); assert.equal((await ask(`/api/leads/${oak.id}`, { method: 'DELETE' })).status, 200); assert.equal((await ask(`/api/leads/${oak.id}`, { method: 'DELETE' })).status, 404);
   ddb.exec(`INSERT INTO demo_requests VALUES (2, '${new Date().toISOString()}', 'Lee', 'Birch Body Shop', 'lee@x.test', '', 'other', '1', 'Mornings', '')`);
   d = (await ask('/api/leads')).data; assert.deepEqual(d.leads.map((l) => l.business).sort(), ['Birch Body Shop', 'Maple Motors', 'New Inn'], 'new one collected, removed one stays removed');
@@ -64,4 +64,12 @@ test('says so when the shuttle’s list isn’t there', async () => {
   const b = createBloom({ settings: { ...settings, shuttleFolder: path.join(root, 'nowhere') }, dataDir: path.join(root, 'data3'), fetchIt }); await new Promise((r) => { b.server.listen(0, '127.0.0.1', r); });
   const mine = port; port = b.server.address().port; const d = (await ask('/api/leads')).data; port = mine; b.server.close(); b.store.close();
   assert.deepEqual(d.leads, []); assert.match(d.status.problem, /no directory\.db/);
+});
+test('follows the shuttle to another data folder', () => {
+  const { createCollector } = require('../collect');
+  for (const line of [`DB_FILE=${path.join(S, 'data', 'shuttle.db')}`, `DB_FILE="${path.join(S, 'data', 'shuttle.db')}"`, 'DB_FILE = ../Shuttle/data/shuttle.db # moved']) {
+    const other = path.join(root, 'Other'); fs.mkdirSync(other, { recursive: true }); fs.writeFileSync(path.join(other, '.env'), `PORT=3000\r\n# DB_FILE=wrong\r\n${line}\r\nX=1\r\n`);
+    const c = createCollector({ settings: { ...settings, shuttleFolder: other }, store: {}, fetchIt }); assert.equal(c.shuttle(7).ok, true, line); assert.ok(c.leads().length, line); assert.equal(c.counts().folder, path.join(S, 'data'));
+  }
+  const c = createCollector({ settings: { ...settings, shuttleFolder: S }, store: {}, fetchIt }); fs.writeFileSync(path.join(S, '.env'), 'DB_FILE=\nPORT=3000\n'); assert.equal(c.shuttle(7).ok, true, 'blank means the usual place');
 });
