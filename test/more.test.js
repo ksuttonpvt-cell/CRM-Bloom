@@ -54,3 +54,17 @@ test('Google: a bad key, a site not shared, connected, and never sent to the pag
   const n = await ask('/api/numbers'); assert.deepEqual(n.data.google.sites.shuttle.words, [{ name: 'shuttle software', clicks: 2, shown: 40, place: 8.2 }]); assert.equal(n.data.google.sites.shuttle.pages[0].name, '/hotel-shuttle'); assert.ok(!/PRIVATE KEY/.test(n.text + ok.text + (await ask('/api/settings')).text));
   assert.equal((await ask('/api/settings/google', { method: 'DELETE' })).data.google.connected, false); assert.equal((await ask('/api/numbers')).data.google, null);
 });
+test('locks to one login, and settings.json can open it again', async () => {
+  const as = (who, p = '/api/settings', o = {}) => new Promise((ok) => { const r = http.request({ host: '127.0.0.1', port, path: p, method: o.method || 'GET', headers: { 'Tailscale-User-Login': who, 'Content-Type': 'application/json' } }, (x) => { let t = ''; x.on('data', (d) => { t += d; }); x.on('end', () => ok({ status: x.statusCode, t })); }); r.end(o.body && JSON.stringify(o.body)); });
+  assert.equal((await as('other@test')).status, 200); assert.equal(JSON.parse((await as('Me@Test', '/api/settings/lock', { method: 'PUT', body: { on: true } })).t).locked, 'me@test');
+  assert.equal((await as('other@test')).status, 403); assert.equal((await as('me@test')).status, 200); assert.equal((await as('other@test', '/api/settings/lock', { method: 'PUT', body: { on: false } })).status, 403);
+  bloom.settings.onlyThisLogin = '*'; assert.equal((await as('other@test')).status, 200); bloom.settings.onlyThisLogin = ''; await as('me@test', '/api/settings/lock', { method: 'PUT', body: { on: false } }); assert.equal((await as('other@test')).status, 200);
+});
+test('a second copy of the backup, somewhere else', async () => {
+  const dir = path.join(root, 'Other drive', 'Bloom backups'); assert.equal((await ask('/api/settings')).data.copy.dir, null, 'same drive: no copy by itself');
+  assert.equal((await ask('/api/settings/copy', { method: 'PUT', body: { dir: 'backups' } })).status, 400);
+  const c = (await ask('/api/settings/copy', { method: 'PUT', body: { dir } })).data.copy; assert.equal(c.dir, dir); assert.ok(c.at); for (let i = 1; i < 33; i++) fs.writeFileSync(path.join(dir, `bloom-2025-01-${String(i).padStart(2, '0')}.db`), ''); fs.writeFileSync(path.join(dir, 'mine.txt'), ''); bloom.backup();
+  const left = fs.readdirSync(dir); assert.equal(left.filter((f) => /^bloom/.test(f)).length, 30); assert.ok(left.includes(`bloom-${dayOf()}.db`) && left.includes('mine.txt'));
+  const b = new DatabaseSync(path.join(dir, `bloom-${dayOf()}.db`), { readOnly: true }); b.prepare('SELECT COUNT(*) FROM leads').get(); b.close();
+  fs.writeFileSync(path.join(root, 'afile'), ''); assert.equal((await ask('/api/settings/copy', { method: 'PUT', body: { dir: path.join(root, 'afile', 'x') } })).status, 400); assert.equal((await ask('/api/settings/copy', { method: 'PUT', body: { dir: '' } })).data.copy.dir, null);
+});

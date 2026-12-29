@@ -50,8 +50,9 @@ which is where "Happening now" and the busy hours come from. Every 5 minutes it 
 New businesses are copied into Bloom's CRM. What you change in Bloom stays in Bloom.
 
 ## Who can open it
-Any person signed in to your Tailscale network. To allow only yourself, put your Tailscale login in
-`onlyThisLogin` in `settings.json` and restart the PC. Never turn on Tailscale **Funnel** for it.
+Anyone signed in to your Tailscale network, until you press **Settings → Lock Bloom to me**. Then only that Tailscale login.
+Locked out? Put `"onlyThisLogin": "*"` in `settings.json` and restart the PC. Never turn on Tailscale **Funnel** for it.
 
 ## Your data
-Everything is in the `data` folder, with a copy made daily in `data\backups` (kept 14 days).
+Everything is in the `data` folder, with a copy made daily in `data\backups` (kept 14 days) and a second one in
+`Bloom backups` on another drive (kept 30 days). Settings shows where, and you can pick another folder.
