@@ -1,1 +1,1 @@
-{ "name": "bloom", "version": "1.1.0", "private": true, "description": "Bloom: a private CRM and website numbers page, reached only over Tailscale", "main": "server.js", "scripts": { "start": "node run.js", "test": "node --test test/*.test.js" }, "engines": { "node": ">=22.13" } }
+{ "name": "bloom", "version": "1.1.1", "private": true, "description": "Bloom: a private CRM and website numbers page, reached only over Tailscale", "main": "server.js", "scripts": { "start": "node run.js", "test": "node --test test/*.test.js" }, "engines": { "node": ">=22.13" } }

@@ -20,6 +20,9 @@ skips the bad one. Your `settings.json` and `data` folder are never touched; cha
 It needs Git on the PC, and the repository has to stay **public** (or the PC needs its own access to it).
 To switch updates off, set `autoUpdate` to `false` in `settings.json` and restart the PC. What happened is in `data\bloom.log`.
 
+## If it won't open
+Double-click **Check Bloom.bat** on the PC. It checks each part and says what to do next. Use the full address, with `http://` and the number at the end; the Tailscale IP address won't work.
+
 ## What it reads
 - **Shuttle service:** visits, demo requests and the prospects list, from the shuttle's data folder. It only reads.
 - **Rental rates:** the site's own summary, using the report key in its data folder. Counts only, never customers' names.
