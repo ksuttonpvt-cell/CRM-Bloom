@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23d6528f'%3E%3Ccircle cx='16' cy='8' r='6'/%3E%3Ccircle cx='24' cy='14' r='6'/%3E%3Ccircle cx='21' cy='23' r='6'/%3E%3Ccircle cx='11' cy='23' r='6'/%3E%3Ccircle cx='8' cy='14' r='6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4' fill='%23ffe08a'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light; --bg:#f7f5f6; --card:#fff; --ink:#231a20; --muted:#6b5f66; --line:#e6dfe3; --soft:#f1ecef; --main:#a82f68; --on:#fff; --good:#17713d; --bad:#b3261e; --s-shuttle:#eb6834; --s-rentals:#2a78d6; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg:#141013; --card:#1e191c; --ink:#f1ebee; --muted:#ac9fa6; --line:#382f34; --soft:#2a2327; --main:#f08bb8; --on:#2a0c1a; --good:#6fd394; --bad:#ff9a90; --s-shuttle:#d95926; --s-rentals:#3987e5; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+[hidden] { display: none !important; }
+main { max-width: 1120px; margin: 0 auto; padding: 0 1rem 3rem; }
+header { max-width: 1120px; margin: 0 auto; padding: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; }
+h1 { font-size: 1.6rem; margin: 0; letter-spacing: -.02em; } h2 { font-size: 1.15rem; margin: 0; } h3 { font-size: 1rem; margin: 1.4rem 0 .4rem; }
+p { margin: .4rem 0; } .small { font-size: .88rem; } .muted { color: var(--muted); }
+button, .btn { font: inherit; font-weight: 600; min-height: 42px; padding: .45rem .95rem; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.main { background: var(--main); border-color: var(--main); color: var(--on); } .plain { border-color: transparent; background: none; color: var(--bad); }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; } .between { justify-content: space-between; }
+.pick button { border-radius: 99px; background: var(--soft); border-color: transparent; font-size: .92rem; } .pick [aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem; margin-top: 1rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 1rem; align-items: start; }
+.up { color: var(--good); font-weight: 600; } .down { color: var(--bad); font-weight: 600; }
+.s-shuttle { --c: var(--s-shuttle); } .s-rentals { --c: var(--s-rentals); }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--c); margin-right: .45rem; vertical-align: -1px; }
+.big { display: flex; flex-wrap: wrap; gap: .8rem 3rem; margin: .8rem 0 1rem; } .big b { display: block; font-size: 2.1rem; line-height: 1.15; letter-spacing: -.02em; }
+.chart { position: relative; touch-action: pan-y; } .chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 12px; } .grid { stroke: var(--line); } .hair { stroke: var(--muted); }
+.ln { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; } .dot { fill: var(--c); stroke: var(--card); stroke-width: 2; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .6rem; font-size: .84rem; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+.bar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .1rem .8rem; padding: .3rem 0; font-size: .94rem; } .bar span { overflow-wrap: anywhere; } .bar small { color: var(--muted); font-weight: 400; }
+.bar b { font-variant-numeric: tabular-nums; } .bar i { grid-column: 1/-1; height: 6px; width: var(--w); background: var(--c); border-radius: 0 4px 4px 0; }
+summary { cursor: pointer; color: var(--muted); font-size: .9rem; padding: .5rem 0; } table { border-collapse: collapse; width: 100%; font-size: .9rem; } td, th { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); } td + td, th + th { text-align: right; }
+.lead { display: block; width: 100%; text-align: left; font-weight: 400; margin-top: .6rem; padding: .8rem 1rem; } .lead b { overflow-wrap: anywhere; } .tag { background: var(--soft); border-radius: 99px; padding: .1rem .65rem; font-size: .84rem; white-space: nowrap; }
+label { display: block; font-size: .9rem; font-weight: 600; } input, select, textarea { font: inherit; display: block; width: 100%; min-height: 42px; padding: .45rem .7rem; margin-top: .2rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); } textarea { min-height: 84px; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: .8rem; } .wide { grid-column: 1/-1; }
+dialog { width: min(680px, calc(100vw - 1.2rem)); max-height: 92vh; overflow: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); padding: 1.1rem; } dialog::backdrop { background: rgba(0,0,0,.55); }
+.hist { border-top: 1px solid var(--line); padding: .5rem 0; white-space: pre-wrap; overflow-wrap: anywhere; } .err { color: var(--bad); font-weight: 600; min-height: 1.4em; }
+a { color: var(--main); }
+</style>
+</head>
+<body>
+<header><h1>Bloom</h1><nav class="row pick" id="tabs"><button data-tab="crm" aria-pressed="true">CRM</button><button data-tab="web" aria-pressed="false">Websites</button></nav><span class="row small" id="health" role="status"></span></header>
+<main>
+  <section id="crm">
+    <div class="row between"><div class="row pick" id="stages"></div><button class="main" id="addBtn">Add a business</button></div>
+    <input id="find" type="search" placeholder="Find a business, person, phone or city" aria-label="Find in the CRM" style="margin-top:.8rem;background:var(--card)">
+    <div id="leads"></div>
+  </section>
+  <section id="web" hidden>
+    <div class="row pick" id="range"><button data-d="7" aria-pressed="false">7 days</button><button data-d="30" aria-pressed="true">30 days</button><button data-d="90" aria-pressed="false">90 days</button></div>
+    <div class="card"><h2>Pages viewed</h2><div class="big" id="big"></div><div class="chart" id="chart"></div><details><summary>Show as a table</summary><div id="table"></div></details></div>
+    <div class="cols" id="sites"></div>
+  </section>
+  <p class="small muted" id="when" role="status" style="margin-top:1.2rem"></p>
+</main>
+<dialog id="dlg" aria-labelledby="dlgName"></dialog>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const num = (n) => Number(n || 0).toLocaleString();
+  const day = (d, o = { month: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString([], o);
+  const time = (d) => new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  async function api(path, method = 'GET', body) {
+    let r; try { r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); } catch { throw new Error('Bloom isn’t answering. Check that Tailscale is on and the PC is running.'); }
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'That didn’t work. Try again.'); return d;
+  }
+  const press = (box, b) => box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+
+  // ---------- CRM ----------
+  let C = null; let stage = '';
+  const TOUCH = { call: 'Call', email: 'Email', text: 'Text', visit: 'Visit', meeting: 'Meeting', note: 'Note', stage: 'Stage' };
+  async function loadLeads() { C = await api('/api/leads'); drawLeads(); }
+  function drawLeads() {
+    const n = (s) => C.leads.filter((l) => l.stage === s).length;
+    const due = C.leads.filter((l) => l.follow_up && l.follow_up <= C.today && !['customer', 'lost'].includes(l.stage));
+    if (stage === 'due' && !due.length) stage = '';
+    $('#stages').innerHTML = [['', 'All', C.leads.length], ...(due.length ? [['due', 'Follow up', due.length]] : []), ...Object.entries(C.stages).map(([k, v]) => [k, v, n(k)])].map(([k, v, c]) => `<button data-s="${k}" aria-pressed="${k === stage}">${v} ${c}</button>`).join('');
+    const q = $('#find').value.trim().toLowerCase();
+    const list = (stage === 'due' ? due : C.leads.filter((l) => !stage || l.stage === stage)).filter((l) => !q || [l.business, l.contact, l.phone, l.email, l.city].join(' ').toLowerCase().includes(q));
+    $('#leads').innerHTML = list.map((l) => `<button class="lead" data-id="${l.id}"><span class="row between"><b>${esc(l.business)}</b><span class="tag">${esc(C.stages[l.stage])}</span></span>
+      <span class="small muted">${[l.contact, l.phone, l.city, l.source].filter(Boolean).map(esc).join(' · ')}</span>${l.follow_up ? `<br><span class="small ${due.includes(l) ? 'down' : 'muted'}">Follow up ${l.follow_up === C.today ? 'today' : day(l.follow_up)}</span>` : ''}</button>`).join('')
+      || `<p class="muted" style="margin-top:1.2rem">${C.leads.length ? 'Nobody matches that.' : 'No businesses yet. Demo requests from your shuttle website show up here by themselves, or add one yourself.'}</p>`;
+  }
+  const inputs = (l = {}) => `<label>Business<input name="business" required maxlength="120" value="${esc(l.business)}"></label><label>Person<input name="contact" maxlength="100" value="${esc(l.contact)}"></label>
+    <label>Phone<input name="phone" type="tel" maxlength="40" value="${esc(l.phone)}"></label><label>Email<input name="email" type="email" maxlength="200" value="${esc(l.email)}"></label>
+    <label>City<input name="city" maxlength="80" value="${esc(l.city)}"></label><label>Vans<input name="vans" maxlength="20" value="${esc(l.vans)}"></label>
+    <label>Stage<select name="stage">${Object.entries(C.stages).map(([k, v]) => `<option value="${k}"${k === (l.stage || 'new') ? ' selected' : ''}>${v}</option>`).join('')}</select></label><label>Follow up on<input name="follow_up" type="date" value="${esc(l.follow_up)}"></label>
+    <label class="wide">About them<textarea name="about" maxlength="5000">${esc(l.about)}</textarea></label>`;
+  function open(d) {
+    const l = d ? d.lead : null; const dlg = $('#dlg');
+    dlg.innerHTML = `<div class="row between"><h2 id="dlgName">${l ? esc(l.business) : 'Add a business'}</h2><button data-x>Close</button></div>
+      ${l ? `<p class="row small">${l.phone ? `<a href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">Call ${esc(l.phone)}</a>` : ''} ${l.email ? `<a href="mailto:${esc(l.email)}">Email ${esc(l.email)}</a>` : ''}</p>
+      <form id="logF"><h3>What happened?</h3><div class="form"><label>Kind<select name="kind">${C.touches.map((t) => `<option value="${t}">${TOUCH[t]}</option>`).join('')}</select></label><label class="wide">Notes<textarea name="text" maxlength="3000"></textarea></label></div><p><button class="main">Save to history</button></p></form>
+      ${d.history.length ? `<h3>History</h3>${d.history.map((h) => `<div class="hist"><span class="small muted">${TOUCH[h.kind] || 'Note'} · ${time(h.at)}</span>\n${esc(h.text)}</div>`).join('')}` : ''}<h3>Details</h3>` : ''}
+      <form id="leadF" style="margin-top:.8rem"><div class="form">${inputs(l || {})}</div><p class="row between" style="margin-top:1rem"><button class="main">${l ? 'Save details' : 'Add business'}</button>${l ? '<button type="button" class="plain" data-del>Remove</button>' : ''}</p></form><p class="err" role="alert"></p>`;
+    if (!dlg.open) dlg.showModal();
+    const run = async (fn) => { try { dlg.querySelector('.err').textContent = ''; await fn(); await loadLeads(); } catch (e) { dlg.querySelector('.err').textContent = e.message; dlg.querySelector('.err').scrollIntoView({ block: 'nearest' }); } };
+    dlg.querySelector('[data-x]').onclick = () => dlg.close();
+    const data = (f) => Object.fromEntries(new FormData(f));
+    $('#leadF').onsubmit = (e) => { e.preventDefault(); const b = data(e.target); run(async () => { await api(l ? `/api/leads/${l.id}` : '/api/leads', l ? 'PUT' : 'POST', b); dlg.close(); }); };
+    if (!l) return;
+    $('#logF').onsubmit = (e) => { e.preventDefault(); const b = data(e.target); run(async () => open(await api(`/api/leads/${l.id}/log`, 'POST', b))); };
+    dlg.querySelector('[data-del]').onclick = (e) => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Remove ${l.business}?`; return; } run(async () => { await api(`/api/leads/${l.id}`, 'DELETE'); dlg.close(); }); };
+  }
+  $('#addBtn').onclick = () => C && open(null);
+  $('#find').oninput = () => C && drawLeads();
+  $('#stages').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { stage = b.dataset.s; drawLeads(); } };
+  $('#leads').onclick = async (e) => { const b = e.target.closest('[data-id]'); if (b) try { open(await api(`/api/leads/${b.dataset.id}`)); } catch (err) { $('#when').textContent = err.message; } };
+
+  // ---------- Websites ----------
+  const KEYS = ['shuttle', 'rentals']; let D = null; let days = 30; let asked = 0;
+  async function loadNumbers() {
+    const mine = ++asked; const d = await api(`/api/numbers?days=${days}`); if (mine !== asked) return; D = d;
+    $('#health').innerHTML = D.health.map((h) => `<span class="${h.up ? 'up' : 'down'}">${h.up ? '✓' : '✕'} ${esc(h.name)} ${h.up ? 'is up' : 'isn’t answering'}</span>`).join('');
+    $('#when').textContent = `${D.crm.problem ? `New demo requests couldn’t be collected: ${D.crm.problem}. ` : ''}Updated ${time(D.at)}. Refreshes every 5 minutes.`;
+    if (!$('#web').hidden) drawWeb();
+  }
+  const change = (s) => { if (!s.before) return s.since ? `Counting since ${day(s.since)}` : 'Nothing counted yet'; const p = Math.round(((s.views - s.before) / s.before) * 100); return p ? `${p > 0 ? '▲' : '▼'} ${Math.abs(p)}% from the ${D.days} days before` : `Same as the ${D.days} days before`; };
+  function drawWeb() {
+    const on = KEYS.filter((k) => D.sites[k].ok); const end = new Date(`${D.today}T12:00:00Z`).getTime();
+    const list = Array.from({ length: D.days }, (_, i) => new Date(end - (D.days - 1 - i) * 864e5).toISOString().slice(0, 10));
+    const line = {}; for (const k of on) { const by = Object.fromEntries(D.sites[k].byDay.map((d) => [d.day, d.views])); line[k] = list.map((d) => (D.sites[k].since && d >= D.sites[k].since ? by[d] || 0 : null)); }
+    $('#big').innerHTML = on.map((k) => `<div class="s-${k}"><span class="small"><span class="key"></span>${esc(D.sites[k].name)}</span><b>${num(D.sites[k].views)}</b><span class="small muted">${change(D.sites[k])}</span></div>`).join('');
+    chart(on, list, line);
+    $('#table').innerHTML = `<table><tr><th>Day</th>${on.map((k) => `<th>${esc(D.sites[k].name)}</th>`).join('')}</tr>${list.map((d, i) => `<tr><td>${day(d)}</td>${on.map((k) => `<td>${line[k][i] == null ? '–' : num(line[k][i])}</td>`).join('')}</tr>`).reverse().join('')}</table>`;
+    $('#sites').innerHTML = KEYS.map((k) => site(k, D.sites[k])).join('');
+  }
+  function chart(on, list, line) {
+    const el = $('#chart'); const W = Math.max(260, el.clientWidth); const H = 220; const L = 34; const R = 8; const T = 10; const B = 26; const n = list.length;
+    const max = Math.max(4, ...on.flatMap((k) => line[k])); const raw = max / 4; const p10 = 10 ** Math.floor(Math.log10(raw)); const step = Math.max(1, [1, 2, 5, 10].map((m) => m * p10).find((x) => x >= raw)); const top = Math.ceil(max / step) * step;
+    const x = (i) => L + (i * (W - L - R)) / (n - 1); const y = (v) => T + (1 - v / top) * (H - T - B); const every = Math.ceil(n / Math.max(3, Math.floor(W / 95)));
+    let g = ''; for (let v = 0; v <= top; v += step) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+    list.forEach((d, i) => { if ((n - 1 - i) % every === 0 && x(i) > L + 14) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 ? 'end' : 'middle'}">${day(d)}</text>`; });
+    const pts = (k) => line[k].map((v, i) => (v == null ? '' : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean);
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pages viewed each day. The same numbers are in the table below.">${g}${on.map((k) => { const p = pts(k); return p.length === 1 ? `<circle class="dot s-${k}" r="5" cx="${p[0].split(',')[0]}" cy="${p[0].split(',')[1]}"/>` : p.length ? `<path class="ln s-${k}" d="M${p.join('L')}"/>` : ''; }).join('')}<g id="hov"></g></svg><div class="tip" hidden></div>`;
+    const tip = el.querySelector('.tip');
+    el.onpointermove = el.onpointerdown = (e) => {
+      const i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - el.getBoundingClientRect().left - L) / (W - L - R)) * (n - 1)))); const has = on.filter((k) => line[k][i] != null);
+      $('#hov').innerHTML = `<line class="hair" x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}"/>${has.map((k) => `<circle class="dot s-${k}" r="5" cx="${x(i)}" cy="${y(line[k][i])}"/>`).join('')}`;
+      tip.hidden = false; tip.innerHTML = `<b>${day(list[i], { weekday: 'short', month: 'short', day: 'numeric' })}</b>${has.map((k) => `<div class="s-${k}"><span class="key"></span>${esc(D.sites[k].name)} <b>${num(line[k][i])}</b></div>`).join('')}`;
+      tip.style.left = `${x(i) > W / 2 ? Math.max(0, x(i) - tip.offsetWidth - 12) : x(i) + 12}px`;
+    };
+    el.onpointerleave = () => { $('#hov').innerHTML = ''; tip.hidden = true; };
+  }
+  function bars(list, of, empty = 'Nothing counted yet.') {
+    if (!list.some((r) => r.n)) return `<p class="small muted">${empty}</p>`;
+    const most = of || Math.max(...list.map((r) => r.n));
+    const one = (r) => `<div class="bar"><span>${esc(r.name)}${r.on ? ` <small>on ${esc(r.on)}</small>` : ''}</span><b>${num(r.n)}${of ? ` <small>${Math.round((r.n / of) * 100)}%</small>` : ''}</b><i style="--w:${r.n ? Math.max(1, Math.min(100, (r.n / most) * 100)) : 0}%"></i></div>`;
+    return list.slice(0, 6).map(one).join('') + (list.length > 6 ? `<details><summary>Show ${list.length - 6} more</summary>${list.slice(6).map(one).join('')}</details>` : '');
+  }
+  function site(k, s) {
+    const head = `<h2><span class="key"></span>${esc(s.name)}</h2>`; if (!s.ok) return `<div class="card s-${k}">${head}<p class="err">${esc(s.error)}</p></div>`;
+    const off = s.presses_off ? 'Your shuttle website doesn’t count this yet. It needs an update first.' : undefined;
+    return `<div class="card s-${k}">${head}${s.error ? `<p class="err">${esc(s.error)} These numbers are from ${time(s.at)}.</p>` : ''}
+      <p><b style="font-size:1.5rem">${num(s.leads)}</b> <span class="muted">${esc(s.leads_name)}</span></p>
+      <h3>Where people came from</h3>${bars(s.sources)}<h3>What they pressed</h3>${bars(s.taps, 0, off)}
+      <h3>How far visits get</h3>${s.steps_since ? `<p class="small muted">Counted since ${day(s.steps_since)}</p>` : ''}${bars(s.steps, s.steps[0].n, off)}
+      <h3>${esc(s.interest.title)}</h3>${bars(s.interest.list)}<h3>Most viewed pages</h3>${bars(s.pages)}
+      <h3>Phone or computer</h3>${bars(s.devices.map((d) => ({ n: d.n, name: d.name[0].toUpperCase() + d.name.slice(1) })), 0, off)}</div>`;
+  }
+  $('#range').onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) { press($('#range'), b); days = Number(b.dataset.d); refresh(); } };
+  $('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; press($('#tabs'), b); for (const t of ['crm', 'web']) $(`#${t}`).hidden = t !== b.dataset.tab; if (D) drawWeb(); };
+  let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; if (D && !$('#web').hidden) drawWeb(); } });
+
+  async function refresh() { try { await Promise.all([loadLeads(), loadNumbers()]); } catch (e) { $('#when').textContent = e.message; } }
+  setInterval(() => { if (!document.hidden && !$('#dlg').open) refresh(); }, 5 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && D && Date.now() - new Date(D.at) > 60000 && !$('#dlg').open) refresh(); });
+  $('#when').textContent = 'Loading…'; refresh();
+})();
+</script>
+</body>
+</html>

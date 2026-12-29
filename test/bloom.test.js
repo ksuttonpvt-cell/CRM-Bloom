@@ -1,0 +1,61 @@
+const { test, before, after } = require('node:test'); const assert = require('node:assert/strict');
+const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const http = require('node:http'); const { DatabaseSync } = require('node:sqlite');
+const { createBloom } = require('../server'); const { dayOf, back } = require('../collect');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-')); const S = path.join(root, 'Shuttle'); const R = path.join(root, 'Rentals');
+let bloom; let port; let sdb; let ddb; const asked = []; let down = false;
+const settings = { port: 0, shuttleFolder: S, shuttleUrl: 'http://shuttle.test', rentalsFolder: R, rentalsUrl: 'http://rentals.test', onlyThisLogin: '' };
+const fetchIt = async (url, o) => {
+  asked.push(url); if (down) throw new Error('offline'); if (!url.includes('usage-summary')) return { status: 200, ok: true };
+  assert.equal(o.headers['X-Report-Token'], 'made-up-key'); const n = Number(new URL(url).searchParams.get('days'));
+  return { status: 200, ok: true, json: async () => ({ views: { total: n, byDay: Array.from({ length: n }, (_, i) => ({ date: back(n - 1 - i), views: 1 })), pages: [{ page: 'Kiosk: Dealership counter', views: 2 }], devices: { phone: 3 } }, requests: { total: 2, vehiclesAskedFor: { SUV: 1 } }, funnel: { steps: { landed: 4 } }, arrivals: { list: [] }, taps: { list: [] } }) };
+};
+const ask = (p, { method = 'GET', body, who = 'me@test', headers = {} } = {}) => new Promise((ok, no) => {
+  const r = http.request({ host: '127.0.0.1', port, path: p, method, headers: { ...(who ? { 'Tailscale-User-Login': who } : {}), ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => { let data = null; try { data = JSON.parse(t); } catch { /* a page */ } ok({ status: res.statusCode, data, text: t }); }); });
+  r.on('error', no); r.end(body && JSON.stringify(body));
+});
+before(async () => {
+  for (const d of [S, R]) fs.mkdirSync(path.join(d, 'data'), { recursive: true }); fs.writeFileSync(path.join(R, 'data', 'report-key.txt'), 'made-up-key\n');
+  sdb = new DatabaseSync(path.join(S, 'data', 'shuttle.db')); // left open, like the running shuttle
+  sdb.exec("PRAGMA journal_mode = WAL; CREATE TABLE site_views (day, page, views); CREATE TABLE site_from (day, source, n)");
+  sdb.prepare('INSERT INTO site_views VALUES (?, ?, ?)').run(dayOf(), '/hotel-shuttle', 5); sdb.prepare('INSERT INTO site_from VALUES (?, ?, ?)').run(dayOf(), 'google', 2);
+  ddb = new DatabaseSync(path.join(S, 'data', 'directory.db'));
+  ddb.exec(`PRAGMA journal_mode = WAL; CREATE TABLE demo_requests (id INTEGER PRIMARY KEY, created_at, name, business, email, phone, kind, vans, best_time, message);
+    CREATE TABLE prospects (id INTEGER PRIMARY KEY, created_at, business, contact, phone, email, city, vans, stage, source, demo_id, follow_up, about); CREATE TABLE prospect_log (id INTEGER PRIMARY KEY, prospect_id, at, kind, text);
+    INSERT INTO demo_requests VALUES (1, '${new Date().toISOString()}', 'Pat', 'Maple Motors', 'pat@x.test', '', 'hotel', '2-3', '', 'Hi');
+    INSERT INTO prospects VALUES (1, '2026-12-01T00:00:00Z', 'Maple Motors', 'Pat', '', 'pat@x.test', '', '2-3', 'contacted', 'Demo request', 1, NULL, NULL), (2, '2026-12-02T00:00:00Z', 'Oak Hotel', '', '', '', '', '', 'new', 'walk-in', NULL, NULL, NULL);
+    INSERT INTO prospect_log VALUES (1, 1, '2026-12-03T00:00:00Z', 'call', 'Left a message')`);
+  bloom = createBloom({ settings, dataDir: path.join(root, 'data'), fetchIt }); await new Promise((r) => { bloom.server.listen(0, '127.0.0.1', r); }); port = bloom.server.address().port;
+});
+after(() => { bloom.server.close(); bloom.store.close(); sdb.close(); ddb.close(); fs.rmSync(root, { recursive: true, force: true }); });
+
+test('only through Tailscale', async () => {
+  for (const p of ['/', '/api/leads', '/api/numbers']) assert.equal((await ask(p, { who: '' })).status, 403, p);
+  assert.match((await ask('/')).text, /<h1>Bloom<\/h1>/);
+  assert.equal((await ask('/api/leads', { method: 'POST', body: { business: 'X' }, headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+  assert.equal((await ask('/api/leads', { method: 'POST', body: { business: 'X' }, headers: { 'Content-Type': 'text/plain' } })).status, 403);
+  const locked = createBloom({ settings: { ...settings, onlyThisLogin: 'Me@Test' }, dataDir: path.join(root, 'data2'), fetchIt }); await new Promise((r) => { locked.server.listen(0, '127.0.0.1', r); });
+  const mine = port; port = locked.server.address().port; assert.equal((await ask('/')).status, 200); assert.equal((await ask('/', { who: 'other@test' })).status, 403); port = mine; locked.server.close(); locked.store.close();
+});
+test('the CRM: collects once, keeps Bloom’s changes, add, log, follow up, remove', async () => {
+  let d = (await ask('/api/leads')).data; assert.deepEqual(d.leads.map((l) => l.business).sort(), ['Maple Motors', 'Oak Hotel']);
+  const maple = d.leads.find((l) => l.business === 'Maple Motors'); assert.equal(maple.stage, 'contacted');
+  let one = (await ask(`/api/leads/${maple.id}`)).data; assert.equal(one.history[0].text, 'Left a message');
+  one = (await ask(`/api/leads/${maple.id}`, { method: 'PUT', body: { stage: 'demo', follow_up: '2026-12-30' } })).data; assert.equal(one.lead.stage, 'demo'); assert.equal(one.history[0].text, 'Contacted → Demo');
+  one = (await ask(`/api/leads/${maple.id}/log`, { method: 'POST', body: { kind: 'visit', text: 'Met Pat' } })).data; assert.equal(one.history[0].text, 'Met Pat');
+  assert.equal((await ask('/api/leads', { method: 'POST', body: { business: 'New Inn', phone: '555' } })).data.lead.source, 'Added by hand');
+  for (const b of [{}, { business: ' ' }, { business: 'A', stage: 'constructor' }, { business: 'A', email: 'nope' }, { business: 'A', follow_up: 'soon' }]) assert.equal((await ask('/api/leads', { method: 'POST', body: b })).status, 400, JSON.stringify(b));
+  const oak = d.leads.find((l) => l.business === 'Oak Hotel'); assert.equal((await ask(`/api/leads/${oak.id}`, { method: 'DELETE' })).status, 200); assert.equal((await ask(`/api/leads/${oak.id}`, { method: 'DELETE' })).status, 404);
+  ddb.exec(`INSERT INTO demo_requests VALUES (2, '${new Date().toISOString()}', 'Lee', 'Birch Body Shop', 'lee@x.test', '', 'other', '1', 'Mornings', '')`);
+  d = (await ask('/api/leads')).data; assert.deepEqual(d.leads.map((l) => l.business).sort(), ['Birch Body Shop', 'Maple Motors', 'New Inn'], 'new one collected, removed one stays removed');
+  assert.equal(d.leads.find((l) => l.id === maple.id).stage, 'demo'); assert.equal((await ask('/api/leads/999')).status, 404);
+});
+test('both websites’ numbers, and what happens when one is down', async () => {
+  let d = (await ask('/api/numbers?days=7')).data; const s = d.sites.shuttle; const r = d.sites.rentals;
+  assert.equal(s.views, 5); assert.equal(s.leads, 2); assert.equal(s.presses_off, true); assert.deepEqual(s.interest.list, [{ name: 'Hotels', n: 5 }]); assert.deepEqual(s.sources, [{ name: 'Google', n: 2 }]);
+  assert.equal(r.views, 7); assert.equal(r.before, 7); assert.equal(r.pages[0].name, 'Kiosk: Front counter'); assert.deepEqual(d.health.map((h) => h.up), [true, true]);
+  const n = asked.filter((u) => u.includes('summary')).length; await ask('/api/numbers?days=7'); assert.equal(asked.filter((u) => u.includes('summary')).length, n);
+  down = true; d = (await ask('/api/numbers?days=30')).data; assert.equal(d.sites.rentals.ok, false); assert.match(d.sites.rentals.error, /isn’t answering/); assert.deepEqual(d.health.map((h) => h.up), [false, false]); assert.equal(d.sites.shuttle.ok, true); down = false;
+  sdb.exec(`CREATE TABLE site_taps (day, page, tap, n); CREATE TABLE site_steps (day, step, n); INSERT INTO site_taps VALUES ('${dayOf()}', '/', 'demo', 3); INSERT INTO site_steps VALUES ('${dayOf()}', 'visit', 9)`);
+  d = (await ask('/api/numbers?days=7')).data; assert.deepEqual(d.sites.shuttle.taps, [{ name: 'Book a demo', on: 'Home page', n: 3 }]); assert.equal(d.sites.shuttle.steps[0].n, 9); assert.equal(d.sites.shuttle.presses_off, false);
+});
+test('a daily copy of Bloom’s data', () => { bloom.backup(); bloom.backup(); const [f] = fs.readdirSync(path.join(root, 'data', 'backups')); const b = new DatabaseSync(path.join(root, 'data', 'backups', f)); assert.ok(b.prepare('SELECT COUNT(*) AS n FROM leads').get().n >= 3); b.close(); });
