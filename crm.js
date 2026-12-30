@@ -3,7 +3,8 @@
 const { DatabaseSync } = require('node:sqlite');
 const STAGES = { new: 'New', contacted: 'Contacted', demo: 'Demo', trial: 'Trying it', customer: 'Customer', lost: 'Not now' };
 const TOUCHES = ['call', 'email', 'text', 'visit', 'meeting', 'note'];
-const FIELDS = { business: 120, contact: 100, phone: 40, email: 200, city: 80, vans: 20, source: 60, about: 5000 };
+const FIELDS = { business: 120, contact: 100, phone: 40, email: 200, city: 80, vans: 20, source: 60, about: 5000, kind: 20 };
+const KINDS = ['dealership', 'body_shop', 'repair', 'hotel', 'parking', 'airport', 'other'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function openStore(file) {
@@ -14,6 +15,7 @@ function openStore(file) {
     CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, lead_id INTEGER NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT);
     CREATE INDEX IF NOT EXISTS history_lead ON history(lead_id, at);
     CREATE TABLE IF NOT EXISTS prefs (k TEXT PRIMARY KEY, v TEXT NOT NULL);`);
+  if (!db.prepare('PRAGMA table_info(leads)').all().some((c) => c.name === 'kind')) db.exec('ALTER TABLE leads ADD COLUMN kind TEXT'); // before 3.3
   const now = () => new Date().toISOString();
   const get = (id) => db.prepare('SELECT * FROM leads WHERE id = ? AND deleted = 0').get(id) || null;
   const note = (id, kind, text, at = now()) => db.prepare('INSERT INTO history (lead_id, at, kind, text) VALUES (?, ?, ?, ?)').run(id, at, kind, text || null);
@@ -24,6 +26,7 @@ function openStore(file) {
     for (const [f, max] of Object.entries(FIELDS)) if (b[f] !== undefined) out[f] = String(b[f] == null ? '' : b[f]).trim().slice(0, max) || null;
     if (creating ? !out.business : out.business === null) return 'Give the business a name.';
     if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) return 'That email doesn’t look right.';
+    if (out.kind && !KINDS.includes(out.kind)) return 'Pick the kind of business from the list.';
     if (b.stage !== undefined) { if (!Object.hasOwn(STAGES, b.stage)) return 'Pick a stage from the list.'; out.stage = b.stage; }
     if (b.follow_up !== undefined) { if (b.follow_up && !DAY.test(b.follow_up)) return 'Pick the follow-up date from the calendar.'; out.follow_up = b.follow_up || null; }
     return out;
@@ -62,8 +65,8 @@ function openStore(file) {
     remove: (id) => db.prepare('UPDATE leads SET deleted = 1, updated_at = ? WHERE id = ? AND deleted = 0').run(now(), id).changes > 0,
     // Copies in businesses Bloom hasn't seen; ones it has are left as they are here.
     take: (list) => all(() => {
-      let n = 0; const seen = db.prepare('SELECT 1 FROM leads WHERE key = ?');
-      for (const p of list) { if (!p.business || seen.get(p.key)) continue; const id = insert(p, p.key); for (const h of p.log || []) note(id, h.kind, h.text, h.at); n++; }
+      let n = 0; const seen = db.prepare('SELECT 1 FROM leads WHERE key = ?'); const kind = db.prepare('UPDATE leads SET kind = ? WHERE key = ? AND kind IS NULL');
+      for (const p of list) { p.kind = KINDS.includes(p.kind) ? p.kind : null; if (p.kind && p.kind !== 'other') kind.run(p.kind, p.key); if (!p.business || seen.get(p.key)) continue; const id = insert(p, p.key); for (const h of p.log || []) note(id, h.kind, h.text, h.at); n++; }
       return n;
     }),
     backup: (to) => db.prepare('VACUUM INTO ?').run(to),

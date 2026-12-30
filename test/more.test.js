@@ -77,3 +77,11 @@ test('busy days ahead, worked out with the rentals site’s own code', async () 
   site({ on: true, steps: [{ at: 95, pct: 30 }] }); b = (await ask('/api/numbers')).data.busy; assert.equal(b.on, true); assert.deepEqual(b.cars[0].days.slice(1, 3).map((d) => d.up), [0, 30]);
   fs.writeFileSync(path.join(root, 'R', 'public', 'shared.js'), 'broken('); assert.equal((await ask('/api/numbers')).data.busy, null, 'and the rest still works');
 });
+test('ready-made messages, and the kind of business', async () => {
+  const M = require('../public/messages'); const lead = { business: 'Pine $& Hotel', contact: 'Pat Lee', kind: 'hotel', stage: 'new', source: 'Demo request' };
+  assert.equal(M.pick(lead, []), 'asked'); assert.equal(M.pick(lead, [{ kind: 'email' }]), 'hello'); assert.equal(M.pick({ ...lead, stage: 'demo' }, []), 'after');
+  for (const id of Object.keys(M.LIST)) for (const how of ['email', 'text']) for (const kind of [...Object.keys(M.KIND), null]) { const m = M.fill(id, how, { ...lead, kind }, 'Sam'); assert.ok(!/[{}]|undefined/.test(m.subject + m.body), `${id} ${how} ${kind}`); assert.match(m.body, /^Hi Pat,/); }
+  assert.match(M.fill('hello', 'email', lead, 'Sam').body, /turaslubtha\.com\/hotel-shuttle\?src=email/); assert.match(M.fill('hello', 'email', { ...lead, contact: '' }, 'Sam').body, /^Hi,/);
+  const add = (body) => ask('/api/leads', { method: 'POST', body }); assert.equal((await add({ business: 'A', kind: 'castle' })).status, 400); assert.equal((await add({ business: 'A', kind: 'hotel' })).data.lead.kind, 'hotel'); assert.equal((await add({ business: 'B', kind: '' })).data.lead.kind, null);
+  assert.equal((await ask('/api/settings/me', { method: 'PUT', body: { me: ' Sam ' } })).data.me, 'Sam');
+});

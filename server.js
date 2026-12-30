@@ -49,7 +49,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
       copied.at = fs.statSync(to).mtime.toISOString(); copied.error = null;
     } catch (e) { copied.error = e.message; console.error('Copying the backup failed:', e.message); }
   }
-  const FILES = { '/': ['index.html', 'text/html'], '/app.css': ['app.css', 'text/css'], '/charts.js': ['charts.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'] };
+  const FILES = { '/': ['index.html', 'text/html'], '/app.css': ['app.css', 'text/css'], '/charts.js': ['charts.js', 'text/javascript'], '/messages.js': ['messages.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript'] };
   // Who may open it: onlyThisLogin in settings.json, or else whoever pressed the lock in Settings.
   // "*" in settings.json opens it to everyone on the Tailscale network again, whatever was pressed.
   const only = () => { const s = String(settings.onlyThisLogin || '').trim().toLowerCase(); return s === '*' ? '' : s || store.prefs.get('only') || ''; };
@@ -59,7 +59,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
     req.on('end', () => { try { const b = JSON.parse(t || '{}'); ok(b && typeof b === 'object' ? b : {}); } catch (e) { no(e); } }); req.on('error', no);
   });
 
-  const setup = (who) => ({ you: who, locked: only(), copy: { dir: copyFolder(), ...copied }, goals: store.prefs.get('goals') || {}, goal_names: GOALS, alerts: { ...alerts.get(), error: alerts.error() }, google: google.status() });
+  const setup = (who) => ({ me: store.prefs.get('me') || '', you: who, locked: only(), copy: { dir: copyFolder(), ...copied }, goals: store.prefs.get('goals') || {}, goal_names: GOALS, alerts: { ...alerts.get(), error: alerts.error() }, google: google.status() });
   // Everything the charts show, worked out fresh each time.
   async function numbers(days) {
     const health = await collector.health(); const from = back(days * 2 - 1); let requests = []; let requestsProblem = null;
@@ -92,6 +92,7 @@ function createBloom({ settings, dataDir, fetchIt }) {
       if (p === '/api/settings/goals' && req.method === 'PUT') { const g = {}; for (const k of Object.keys(GOALS)) { const n = Math.round(Number(b[k])); if (n > 0 && n <= 1e6) g[k] = n; } store.prefs.set('goals', g); return send(res, 200, setup(who)); }
       if (p === '/api/settings/alerts' && req.method === 'PUT') { const host = String(req.headers.host || ''); alerts.change(b, /^[a-z0-9.-]+\.ts\.net(:\d+)?$/i.test(host) ? `http://${host}/` : ''); return send(res, 200, setup(who)); }
       if (p === '/api/settings/alerts/test' && req.method === 'POST') { try { await alerts.send('Bloom alerts work', 'You’ll hear from me when something comes in.'); return send(res, 200, setup(who)); } catch (e) { return send(res, 502, { error: e.message }); } }
+      if (p === '/api/settings/me' && req.method === 'PUT') { store.prefs.set('me', String(b.me || '').trim().slice(0, 80) || null); return send(res, 200, setup(who)); }
       if (p === '/api/settings/lock' && req.method === 'PUT') { store.prefs.set('only', b.on === true ? who : null); return send(res, 200, setup(who)); }
       if (p === '/api/settings/copy' && req.method === 'PUT') {
         const dir = String(b.dir || '').trim().replace(/^"|"$/g, ''); if (dir && !path.isAbsolute(dir)) return send(res, 400, { error: 'Type the whole folder, like E:\\Bloom backups' });
