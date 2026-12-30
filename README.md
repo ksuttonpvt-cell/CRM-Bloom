@@ -19,7 +19,8 @@ data changed last. To choose the folders yourself, set `findSites` to `false` in
 Bloom checks its GitHub repository every 5 minutes and installs anything new on `main` by itself, then restarts
 in a few seconds. Your data is copied first. If a new version won't start, Bloom goes back to the one before and
 skips the bad one. Your `settings.json` and `data` folder are never touched; changes made to Bloom's other files are replaced.
-It needs Git on the PC, and the repository has to stay **public** (or the PC needs its own access to it).
+It needs Git on the PC. If the repository is private, the PC needs its own read-only key for it (kept in
+`C:\ProgramData\SiteUpdateKeys`), and a first setup from a zip needs the repository public or that key in place.
 To switch updates off, set `autoUpdate` to `false` in `settings.json` and restart the PC. What happened is in `data\bloom.log`.
 
 ## If it won't open

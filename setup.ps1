@@ -30,7 +30,8 @@ if ($git) {
   $env:GIT_TERMINAL_PROMPT = "0"; $env:GCM_INTERACTIVE = "never"
   $g = @("-c", "safe.directory=*", "-c", "core.autocrlf=false", "-C", $folder)
   if (-not (Test-Path (Join-Path $folder ".git"))) { & $git @g init -q }
-  & $git @g config remote.origin.url $repo
+  # A folder that already gets updates with its own key (a private project) keeps doing so.
+  if ((& $git @g config --get remote.origin.url) -notmatch "CRM-Bloom") { & $git @g config remote.origin.url $repo }
   & $git @g config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
   & $git @g fetch -q origin main
   if ($LASTEXITCODE -eq 0) { & $git @g reset -q --hard origin/main; $updates = ($LASTEXITCODE -eq 0) }
